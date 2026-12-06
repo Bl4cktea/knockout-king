@@ -10,11 +10,48 @@ import { drawPlayer } from './player';
 
 let curZoom = 1;
 
-/** Draw one frame. `scale` maps logical (640x480) coordinates onto the sharp backing store. */
-export function render(ctx: CanvasRenderingContext2D, bg: HTMLCanvasElement, scale: number): void {
+/**
+ * Draw one frame. `scale` maps logical (640x480) coordinates onto the sharp backing store.
+ * `ox` (backing pixels) centres the 4:3 ring on a wider canvas; the sides are then filled by
+ * extendSides so a full-screen phone shows no black bars.
+ */
+export function render(
+  ctx: CanvasRenderingContext2D,
+  bg: HTMLCanvasElement,
+  scale: number,
+  ox = 0,
+): void {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
-  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  ctx.setTransform(scale, 0, 0, scale, ox, 0);
+  drawFrame(ctx, bg);
+  if (ox > 0) extendSides(ctx, ox, Math.round(W * scale));
+}
+
+/**
+ * Stretch the ring's outer edge out to the canvas edges and darken it, so the ropes, crowd, mat
+ * and HUD band carry on behind the side controls. It's scenery only: nothing playable is there.
+ */
+function extendSides(ctx: CanvasRenderingContext2D, ox: number, ringW: number): void {
+  const cv = ctx.canvas;
+  const h = cv.height;
+  const strip = 4;
+  const right = ox + ringW;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(cv, ox, 0, strip, h, 0, 0, ox, h);
+  ctx.drawImage(cv, right - strip, 0, strip, h, right, 0, cv.width - right, h);
+  const shade = (x0: number, x1: number): void => {
+    const g = ctx.createLinearGradient(x0, 0, x1, 0);
+    g.addColorStop(0, 'rgba(0,0,0,0.25)');
+    g.addColorStop(1, 'rgba(0,0,0,0.7)');
+    ctx.fillStyle = g;
+    ctx.fillRect(Math.min(x0, x1), 0, Math.abs(x1 - x0), h);
+  };
+  shade(ox, 0);
+  shade(right, cv.width);
+}
+
+function drawFrame(ctx: CanvasRenderingContext2D, bg: HTMLCanvasElement): void {
   const calm = isReducedMotion();
 
   // Smooth 2.5D dynamic camera zoom & subtle weave tilt

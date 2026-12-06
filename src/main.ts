@@ -35,17 +35,30 @@ try {
 
 // Keep the backing store matched to the on-screen size and device pixel ratio.
 let scale = 1;
+let ox = 0;
 let bg: HTMLCanvasElement | null = null;
 let needFit = true;
 function fit(): void {
   needFit = false;
   // Sharp on high-DPI screens, but capped so fill cost stays reasonable on phones.
   const dpr = Math.min(window.devicePixelRatio || 1, 3);
-  const px = Math.max(1, Math.min(1280, Math.round(cv.getBoundingClientRect().width * dpr)));
-  if (px === cv.width && bg) return;
-  cv.width = px;
-  cv.height = Math.round((px * H) / W);
-  scale = px / W;
+  const box = cv.getBoundingClientRect();
+  // Full-screen phone landscape makes the box wider than 4:3: keep the ring 4:3 and centred.
+  const wide = box.height > 0 && box.width / box.height > W / H + 0.01;
+  let pw: number;
+  let ph: number;
+  if (wide) {
+    ph = Math.max(1, Math.min(960, Math.round(box.height * dpr)));
+    pw = Math.round((box.width * ph) / box.height);
+  } else {
+    pw = Math.max(1, Math.min(1280, Math.round(box.width * dpr)));
+    ph = Math.round((pw * H) / W);
+  }
+  if (pw === cv.width && ph === cv.height && bg) return;
+  cv.width = pw;
+  cv.height = ph;
+  scale = ph / H;
+  ox = Math.round((pw - W * scale) / 2);
   bg = buildBackground(scale);
 }
 new ResizeObserver(() => (needFit = true)).observe(cv);
@@ -68,7 +81,7 @@ function frame(now: number): void {
     if (n === 30) acc = 0;
   }
   if (needFit) fit();
-  if (bg) render(ctx as CanvasRenderingContext2D, bg, scale);
+  if (bg) render(ctx as CanvasRenderingContext2D, bg, scale, ox);
   sync();
   requestAnimationFrame(frame);
 }
