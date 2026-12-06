@@ -305,8 +305,8 @@ describe('new Championship Circuit & combat mechanics', () => {
     selectFighter(GABBY);
     newFight(GABBY);
     expect(O.f.id).toBe('gabby');
-    expect(O.maxhp).toBe(80);
-    expect(P.maxHearts).toBe(12);
+    expect(O.maxhp).toBe(GABBY.maxHp);
+    expect(P.maxHearts).toBe(GABBY.hearts);
   });
 });
 
