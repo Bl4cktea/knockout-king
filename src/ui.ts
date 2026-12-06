@@ -451,6 +451,8 @@ export function initUI(): () => void {
     }
 
     if (G.scene !== lastScene || G.selectedFighter.id !== lastFighterId) {
+      // Lets phone landscape hide the top bar so the ring gets the full height.
+      document.body.toggleAttribute('data-bout', G.scene === 'intro' || G.scene === 'fight');
       if (G.scene === 'intro' && lastScene !== 'intro' && landscapePhone.matches) {
         pad.scrollIntoView({ block: 'start' });
       }

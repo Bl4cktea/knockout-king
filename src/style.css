@@ -187,10 +187,14 @@ canvas#c {
   }
 }
 
-/* Handheld shell: screen on top, D-pad left, face buttons right, Start/Select below. */
+/* On-screen controls: outlined, see-through, icon-only keys (emulator style).
+   Phone portrait: controls under the screen. Phone landscape: controls in the side bars beside
+   a full-height screen. Desktop: a handheld shell that doubles as a key guide. */
 .handheld {
-  /* Two 3-cell clusters side by side must fit beside the page and shell padding. */
-  --hh-btn: min(58px, calc((100vw - 68px) / 6));
+  /* Two 3-cell clusters side by side must fit beside the page padding and the gap between them. */
+  --hh-btn: min(64px, calc((100vw - 32px) / 6));
+  --hh-line: rgb(238 240 245 / 0.72);
+  --hh-fill: rgb(7 8 13 / 0.4);
   display: grid;
   grid-template-columns: 1fr 1fr;
   grid-template-areas:
@@ -199,11 +203,6 @@ canvas#c {
     'dpad face'
     'sys sys';
   gap: 16px 12px;
-  padding: 12px 12px 16px;
-  background: linear-gradient(180deg, var(--raised) 0%, var(--bg-deep) 100%);
-  border: 2px solid #000;
-  border-radius: 28px;
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08);
 }
 .handheld .cabinet-bezel {
   grid-area: screen;
@@ -213,17 +212,16 @@ canvas#c {
   display: none !important;
 }
 .ctl {
-  position: relative;
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
+  margin: 3px;
   padding: 0;
-  border: 2px solid #000;
-  background: var(--raised);
-  color: var(--text-2);
-  font: 500 11px/1 var(--sans);
+  border: 2px solid var(--hh-line);
+  border-radius: 10px;
+  background: var(--hh-fill);
+  color: var(--text);
+  font: 500 14px/1 var(--sans);
   cursor: pointer;
   touch-action: none;
   user-select: none;
@@ -233,11 +231,12 @@ canvas#c {
   transition:
     transform 120ms var(--ease),
     background-color 120ms var(--ease),
+    border-color 120ms var(--ease),
     color 120ms var(--ease);
 }
 .ctl svg {
-  width: 40%;
-  height: 40%;
+  width: 58%;
+  height: 58%;
   fill: currentColor;
 }
 .ctl svg.flip {
@@ -245,19 +244,14 @@ canvas#c {
 }
 .ctl.on {
   transform: scale(0.97);
-}
-.cap-key {
-  display: none;
+  background: var(--text);
+  border-color: var(--text);
+  color: var(--bg-deep);
 }
 
 .hh-sh {
-  height: 36px;
-  border-radius: 16px 16px 8px 8px;
-  font-size: 14px;
-}
-.hh-sh.on {
-  background: var(--surface);
-  color: var(--text);
+  height: 40px;
+  margin: 0;
 }
 .hh-sh-l {
   grid-area: shl;
@@ -279,83 +273,41 @@ canvas#c {
 .hh-face {
   grid-area: face;
 }
-.dp.on {
-  background: var(--text);
-  color: var(--bg-deep);
-}
-.dp-up {
-  grid-area: 1 / 2;
-  border-bottom: 0;
-  border-radius: 8px 8px 0 0;
-}
-.dp-left {
-  grid-area: 2 / 1;
-  border-right: 0;
-  border-radius: 8px 0 0 8px;
-}
-.dp-right {
-  grid-area: 2 / 3;
-  border-left: 0;
-  border-radius: 0 8px 8px 0;
-}
-.dp-down {
-  grid-area: 3 / 2;
-  border-top: 0;
-  border-radius: 0 0 8px 8px;
-}
-.dp-hub {
-  grid-area: 2 / 2;
-  background: radial-gradient(circle, var(--bg-deep) 0 22%, transparent 24%), var(--raised);
-}
-/* Face buttons keep their ring colours: they map to actions in the fight. */
-.fb {
-  margin: 2px;
-  border-radius: 50%;
-  background: var(--surface);
-  color: var(--c);
-  box-shadow: 0 2px 0 #000;
-}
-.fb.on {
-  background: var(--c);
-  color: var(--bg-deep);
-  box-shadow: none;
-}
+.dp-up,
 .fb-top {
   grid-area: 1 / 2;
-  --c: var(--gold);
 }
+.dp-left,
 .fb-left {
   grid-area: 2 / 1;
-  --c: var(--blue);
 }
+.dp-right,
 .fb-right {
   grid-area: 2 / 3;
-  --c: #ff5a4d;
 }
+.dp-down,
 .fb-bottom {
   grid-area: 3 / 2;
-  --c: var(--good);
+}
+.fb {
+  border-radius: 50%;
 }
 .hh-sys {
   grid-area: sys;
   display: flex;
   justify-content: center;
-  gap: 16px;
+  gap: 12px;
 }
 .sys {
-  min-width: 76px;
-  min-height: 36px;
+  min-width: 84px;
+  height: 36px;
+  margin: 0;
   padding: 0 16px;
-  border-radius: 18px;
-  background: var(--surface);
-  color: var(--text-3);
+  border-radius: 8px;
   font-size: 12px;
 }
-.sys.on {
-  color: var(--text);
-}
 
-/* Desktop: the shell is a key guide. Keys light it up, and it can be clicked. */
+/* Desktop: a handheld shell around the screen. Keys light the buttons up; hover shows the key. */
 .fine-only {
   display: none;
 }
@@ -364,24 +316,23 @@ canvas#c {
     display: inline-block;
   }
   .handheld {
-    --hh-btn: 48px;
+    --hh-btn: 60px;
     grid-template-areas:
       'screen screen'
       'dpad face'
       'sys sys';
+    padding: 12px 12px 16px;
+    background: linear-gradient(180deg, var(--raised) 0%, var(--bg-deep) 100%);
+    border: 2px solid #000;
+    border-radius: 28px;
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08);
   }
   .hh-sh,
   .sys[data-sys='full'] {
     display: none;
   }
-  .cap-touch {
-    display: none;
-  }
-  .cap-key {
-    display: inline;
-  }
-  .ctl:hover {
-    color: var(--text);
+  .ctl:hover:not(.on) {
+    border-color: var(--text);
   }
 }
 .handheld[data-hide-controls] {
@@ -395,33 +346,64 @@ canvas#c {
   display: none;
 }
 
-/* Phone landscape: controls flank the screen, like a handheld. */
+/* Phone landscape: the screen takes the full height and the controls sit in the side bars,
+   clear of the ring so attack warnings are never covered. L/R go: they'd sit on the HUD, and
+   block is already on the D-pad and the shield. */
 @media (orientation: landscape) and (max-height: 540px) {
+  body[data-bout] .topbar {
+    display: none;
+  }
   .arena-layout.wrap {
-    padding-inline: 4px;
+    padding: 0;
+  }
+  .stage-col {
+    container-type: inline-size;
   }
   .handheld {
-    --hh-btn: min(52px, 14dvh);
+    /* 50px cells leave 44px keys after their 3px margins; the screen gives way before they shrink.
+       cqw is the column's real width, so a desktop-style scrollbar can't push the keys off screen. */
+    --side: calc(6 * 50px + 48px + env(safe-area-inset-left) + env(safe-area-inset-right));
+    --hh-btn: clamp(50px, calc((100cqw - 100dvh * 4 / 3 - 48px) / 6), 58px);
     grid-template-columns: 1fr auto 1fr;
-    grid-template-rows: auto 1fr auto;
+    grid-template-rows: 1fr auto auto;
     grid-template-areas:
-      'shl screen shr'
       'dpad screen face'
-      'dpad sys face';
-    gap: 8px 12px;
+      'sel screen start'
+      'full screen .';
+    gap: 0 12px;
     height: 100dvh;
-    padding: 8px max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left));
+    padding: 0 max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left));
+    background: #000;
   }
   .handheld .cabinet-bezel {
-    width: calc((100dvh - 80px) * 4 / 3 + 16px);
-    padding: 4px;
-    align-self: start;
+    width: min(100dvh * 4 / 3, 100cqw - var(--side));
+    align-self: center;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: #000;
+  }
+  .handheld .victory-overlay {
+    inset: 0;
   }
   .hh-sh {
-    align-self: start;
+    display: none;
   }
   .hh-sys {
-    gap: 8px;
+    display: contents;
+  }
+  .sys {
+    justify-self: center;
+    margin-bottom: 12px;
+  }
+  .sys[data-sys='select'] {
+    grid-area: sel;
+  }
+  .sys[data-sys='start'] {
+    grid-area: start;
+  }
+  .sys[data-sys='full'] {
+    grid-area: full;
   }
 }
 .handheld:fullscreen {
