@@ -1,5 +1,6 @@
 import { ac } from './audio';
 import { HoldTracker } from './input-tracker';
+import { isReducedMotion } from './settings';
 import { press } from './sim/combat';
 import { G, held } from './sim/state';
 import type { Action } from './sim/state';
@@ -45,6 +46,11 @@ const isButton = (t: EventTarget | null): boolean => t instanceof HTMLButtonElem
 const normKey = (e: KeyboardEvent): string => (e.key.length === 1 ? e.key.toLowerCase() : e.key);
 
 export function initInput(canvas: HTMLCanvasElement, pad: HTMLElement): void {
+  // Light the matching on-screen buttons while a key is down, so the shell doubles as a key guide.
+  const light = (a: Action | undefined, on: boolean): void => {
+    if (a) pad.querySelectorAll(`[data-a="${a}"]`).forEach((b) => b.classList.toggle('on', on));
+  };
+
   addEventListener('keydown', (e) => {
     if (isFormField(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
     const key = normKey(e);
@@ -61,6 +67,7 @@ export function initInput(canvas: HTMLCanvasElement, pad: HTMLElement): void {
     if (e.repeat) return;
     if (G.paused) return;
     ac();
+    light(a, true);
     if (a === 'blk') {
       tracker.press('k:' + key, 'blk');
       syncHeld();
@@ -69,7 +76,9 @@ export function initInput(canvas: HTMLCanvasElement, pad: HTMLElement): void {
   });
 
   addEventListener('keyup', (e) => {
-    tracker.release('k:' + normKey(e));
+    const key = normKey(e);
+    light(KEYS[key], false);
+    tracker.release('k:' + key);
     syncHeld();
   });
 
@@ -77,6 +86,7 @@ export function initInput(canvas: HTMLCanvasElement, pad: HTMLElement): void {
   const away = (): void => {
     tracker.clear();
     syncHeld();
+    pad.querySelectorAll('.on').forEach((b) => b.classList.remove('on'));
     setPaused(true);
   };
   addEventListener('blur', away);
@@ -90,9 +100,38 @@ export function initInput(canvas: HTMLCanvasElement, pad: HTMLElement): void {
     else if (G.scene === 'title' || G.scene === 'win' || G.scene === 'lose') press('start');
   });
 
-  pad.querySelectorAll<HTMLButtonElement>('button').forEach((b) => {
+  // Start: pause/resume a live bout, otherwise start (same as Enter).
+  const start = pad.querySelector<HTMLButtonElement>('[data-sys="start"]');
+  start?.addEventListener('click', (e) => {
+    ac();
+    if (canPause()) togglePause();
+    else press('start');
+    if (e.detail > 0) start.blur();
+  });
+
+  const full = pad.querySelector<HTMLButtonElement>('[data-sys="full"]');
+  if (full && document.fullscreenEnabled && matchMedia('(pointer: coarse)').matches) {
+    full.hidden = false;
+    full.addEventListener('click', () => {
+      if (document.fullscreenElement) {
+        void document.exitFullscreen();
+        return;
+      }
+      pad.requestFullscreen().then(
+        // Not every browser can lock orientation; landscape is just nicer, not required.
+        () =>
+          (screen.orientation as { lock?: (o: string) => Promise<void> })
+            .lock?.('landscape')
+            .catch(() => {}),
+        () => {},
+      );
+    });
+  }
+
+  // Several buttons share an action (block is on four), so each gets its own hold source.
+  pad.querySelectorAll<HTMLButtonElement>('button[data-a]').forEach((b, i) => {
     const a = b.dataset.a as Action;
-    const src = 'p:' + a;
+    const src = 'p:' + i;
     b.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       try {
@@ -102,6 +141,7 @@ export function initInput(canvas: HTMLCanvasElement, pad: HTMLElement): void {
       }
       if (G.paused) return;
       ac();
+      if (!isReducedMotion()) navigator.vibrate?.(8);
       b.classList.add('on');
       if (a === 'blk') {
         tracker.press(src, 'blk');

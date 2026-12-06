@@ -31,118 +31,202 @@
       <div class="topbar-actions">
         <button id="pause" class="btn" type="button">Pause</button>
         <button id="mute" class="btn" type="button">Sound: on</button>
+        <button id="ctrls" class="btn fine-only" type="button">Controls: on</button>
       </div>
     </header>
 
     <main class="wrap arena-layout">
       <div class="stage-col">
-        <div class="cabinet-bezel">
-          <canvas
-            id="c"
-            width="640"
-            height="480"
-            role="img"
-            aria-label="Boxing game: dodge, block and punch your opponent"
-          ></canvas>
+        <div class="handheld" id="pad">
+          <div class="cabinet-bezel">
+            <canvas
+              id="c"
+              width="640"
+              height="480"
+              role="img"
+              aria-label="Boxing game: dodge, block and punch your opponent"
+            ></canvas>
 
-          <div
-            id="victory-overlay"
-            class="victory-overlay"
-            role="dialog"
-            aria-labelledby="victory-heading"
-            hidden
-          >
-            <div class="victory-card">
-              <div class="trophy-badge-wrap">
-                <div class="trophy-sunburst" aria-hidden="true"></div>
-                <svg class="trophy-svg" viewBox="0 0 96 96" aria-hidden="true">
-                  <defs>
-                    <linearGradient id="trophyGold" x1="0" y1="0" x2="1" y2="1">
-                      <stop offset="0%" stop-color="#fff4b8" />
-                      <stop offset="50%" stop-color="#ffd23f" />
-                      <stop offset="100%" stop-color="#c98a00" />
-                    </linearGradient>
-                  </defs>
-                  <path
-                    d="M20 22 H28 V38 C28 44 16 42 16 30 C16 24 20 22 20 22 Z M76 22 H68 V38 C68 44 80 42 80 30 C80 24 76 22 76 22 Z"
-                    fill="none"
-                    stroke="#ffd23f"
-                    stroke-width="5"
-                    stroke-linecap="round"
-                  />
-                  <path
-                    d="M26 16 H70 L66 46 C64 58 56 64 48 64 C40 64 32 58 30 46 Z"
-                    fill="url(#trophyGold)"
-                    stroke="#1a0a0a"
-                    stroke-width="3.5"
-                  />
-                  <rect
-                    x="42"
-                    y="63"
-                    width="12"
-                    height="13"
-                    fill="url(#trophyGold)"
-                    stroke="#1a0a0a"
-                    stroke-width="3"
-                  />
-                  <rect
-                    x="28"
-                    y="75"
-                    width="40"
-                    height="11"
-                    rx="3"
-                    fill="#3a2218"
-                    stroke="#1a0a0a"
-                    stroke-width="3"
-                  />
-                  <polygon
-                    points="48,25 51.5,33 60,33.8 53.5,39.5 55.5,48 48,43.5 40.5,48 42.5,39.5 36,33.8 44.5,33"
-                    fill="#ffffff"
-                  />
-                </svg>
-                <span class="trophy-ribbon">TROPHY EARNED</span>
+            <div
+              id="victory-overlay"
+              class="victory-overlay"
+              role="dialog"
+              aria-labelledby="victory-heading"
+              hidden
+            >
+              <div class="victory-card">
+                <div class="trophy-badge-wrap">
+                  <div class="trophy-sunburst" aria-hidden="true"></div>
+                  <svg class="trophy-svg" viewBox="0 0 96 96" aria-hidden="true">
+                    <defs>
+                      <linearGradient id="trophyGold" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0%" stop-color="#fff4b8" />
+                        <stop offset="50%" stop-color="#ffd23f" />
+                        <stop offset="100%" stop-color="#c98a00" />
+                      </linearGradient>
+                    </defs>
+                    <path
+                      d="M20 22 H28 V38 C28 44 16 42 16 30 C16 24 20 22 20 22 Z M76 22 H68 V38 C68 44 80 42 80 30 C80 24 76 22 76 22 Z"
+                      fill="none"
+                      stroke="#ffd23f"
+                      stroke-width="5"
+                      stroke-linecap="round"
+                    />
+                    <path
+                      d="M26 16 H70 L66 46 C64 58 56 64 48 64 C40 64 32 58 30 46 Z"
+                      fill="url(#trophyGold)"
+                      stroke="#1a0a0a"
+                      stroke-width="3.5"
+                    />
+                    <rect
+                      x="42"
+                      y="63"
+                      width="12"
+                      height="13"
+                      fill="url(#trophyGold)"
+                      stroke="#1a0a0a"
+                      stroke-width="3"
+                    />
+                    <rect
+                      x="28"
+                      y="75"
+                      width="40"
+                      height="11"
+                      rx="3"
+                      fill="#3a2218"
+                      stroke="#1a0a0a"
+                      stroke-width="3"
+                    />
+                    <polygon
+                      points="48,25 51.5,33 60,33.8 53.5,39.5 55.5,48 48,43.5 40.5,48 42.5,39.5 36,33.8 44.5,33"
+                      fill="#ffffff"
+                    />
+                  </svg>
+                  <span class="trophy-ribbon">TROPHY EARNED</span>
+                </div>
+
+                <h2 id="victory-heading" class="victory-title">VICTORY!</h2>
+                <p id="victory-rival" class="victory-sub">GLASS GABBY DEFEATED</p>
+                <p id="victory-stats" class="victory-stats">GRADE S · SCORE 12,450 · TIME 0:28.4</p>
+
+                <div class="victory-actions">
+                  <button id="victory-next" class="btn btn-primary" type="button">
+                    Challenge Next Rival
+                  </button>
+                  <button id="victory-rematch" class="btn" type="button">Rematch</button>
+                </div>
               </div>
-
-              <h2 id="victory-heading" class="victory-title">VICTORY!</h2>
-              <p id="victory-rival" class="victory-sub">GLASS GABBY DEFEATED</p>
-              <p id="victory-stats" class="victory-stats">GRADE S · SCORE 12,450 · TIME 0:28.4</p>
-
-              <div class="victory-actions">
-                <button id="victory-next" class="btn btn-primary" type="button">
-                  Challenge Next Rival
-                </button>
-                <button id="victory-rematch" class="btn" type="button">Rematch</button>
+            </div>
+            <div
+              id="challenge-overlay"
+              class="victory-overlay"
+              role="dialog"
+              aria-labelledby="challenge-heading"
+              hidden
+            >
+              <div class="victory-card">
+                <canvas id="challenge-face" width="96" height="96" aria-hidden="true"></canvas>
+                <h2 id="challenge-heading" class="victory-title">CHALLENGER!</h2>
+                <p id="challenge-sub" class="victory-sub"></p>
+                <div class="victory-actions">
+                  <button id="challenge-accept" class="btn btn-primary" type="button">
+                    Accept
+                  </button>
+                  <button id="challenge-decline" class="btn" type="button">No thanks</button>
+                </div>
               </div>
             </div>
           </div>
-          <div
-            id="challenge-overlay"
-            class="victory-overlay"
-            role="dialog"
-            aria-labelledby="challenge-heading"
-            hidden
-          >
-            <div class="victory-card">
-              <canvas id="challenge-face" width="96" height="96" aria-hidden="true"></canvas>
-              <h2 id="challenge-heading" class="victory-title">CHALLENGER!</h2>
-              <p id="challenge-sub" class="victory-sub"></p>
-              <div class="victory-actions">
-                <button id="challenge-accept" class="btn btn-primary" type="button">Accept</button>
-                <button id="challenge-decline" class="btn" type="button">No thanks</button>
-              </div>
-            </div>
+
+          <button type="button" class="ctl hh-sh hh-sh-l" data-a="blk" aria-label="Block (hold)">
+            L
+          </button>
+          <button type="button" class="ctl hh-sh hh-sh-r" data-a="blk" aria-label="Block (hold)">
+            R
+          </button>
+
+          <div class="hh-dpad" role="group" aria-label="Move">
+            <button type="button" class="ctl dp dp-up" data-a="star" aria-label="Star punch">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-7 6 7z" /></svg>
+              <span class="cap"
+                ><span class="cap-touch">STAR</span><span class="cap-key">W</span></span
+              >
+            </button>
+            <button type="button" class="ctl dp dp-left" data-a="dl" aria-label="Dodge left">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-7 6 7 6z" /></svg>
+              <span class="cap"
+                ><span class="cap-touch">DODGE</span><span class="cap-key">A</span></span
+              >
+            </button>
+            <span class="dp-hub" aria-hidden="true"></span>
+            <button type="button" class="ctl dp dp-right" data-a="dr" aria-label="Dodge right">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l7 6-7 6z" /></svg>
+              <span class="cap"
+                ><span class="cap-touch">DODGE</span><span class="cap-key">D</span></span
+              >
+            </button>
+            <button type="button" class="ctl dp dp-down" data-a="blk" aria-label="Block (hold)">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 7 6-7z" /></svg>
+              <span class="cap"
+                ><span class="cap-touch">BLOCK</span><span class="cap-key">S</span></span
+              >
+            </button>
           </div>
+
+          <div class="hh-face" role="group" aria-label="Punch">
+            <button type="button" class="ctl fb fb-top" data-a="star" aria-label="Star punch">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <polygon
+                  points="12,3 14.6,9 21,9.3 16,13.4 17.7,20 12,16.3 6.3,20 8,13.4 3,9.3 9.4,9"
+                />
+              </svg>
+              <span class="cap"
+                ><span class="cap-touch">STAR</span><span class="cap-key">SPACE</span></span
+              >
+            </button>
+            <button type="button" class="ctl fb fb-left" data-a="pl" aria-label="Left punch">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#glove" /></svg>
+              <span class="cap"
+                ><span class="cap-touch">LEFT</span><span class="cap-key">Z</span></span
+              >
+            </button>
+            <button type="button" class="ctl fb fb-right" data-a="pr" aria-label="Right punch">
+              <svg viewBox="0 0 24 24" aria-hidden="true" class="flip"><use href="#glove" /></svg>
+              <span class="cap"
+                ><span class="cap-touch">RIGHT</span><span class="cap-key">X</span></span
+              >
+            </button>
+            <button type="button" class="ctl fb fb-bottom" data-a="blk" aria-label="Block (hold)">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z" />
+              </svg>
+              <span class="cap"
+                ><span class="cap-touch">BLOCK</span><span class="cap-key">S</span></span
+              >
+            </button>
+          </div>
+
+          <div class="hh-sys">
+            <button type="button" class="ctl sys" data-sys="select" aria-label="Settings and help">
+              SELECT
+            </button>
+            <button type="button" class="ctl sys" data-sys="start" aria-label="Start or pause">
+              START
+            </button>
+            <button type="button" class="ctl sys" data-sys="full" aria-label="Full screen" hidden>
+              FULL
+            </button>
+          </div>
+
+          <svg width="0" height="0" class="hh-defs" aria-hidden="true">
+            <symbol id="glove" viewBox="0 0 24 24">
+              <path d="M8 4h7a4 4 0 0 1 4 4v5a4 4 0 0 1-4 4H9a3 3 0 0 1-3-3V6a2 2 0 0 1 2-2z" />
+              <path d="M3.5 9.5a2 2 0 0 1 3-1.7V13a2 2 0 0 1-3-1.7z" />
+              <rect x="7.5" y="17.5" width="10" height="3.5" rx="1" />
+            </symbol>
+          </svg>
         </div>
         <noscript><p class="note">Knockout King needs JavaScript to run.</p></noscript>
-
-        <div class="pad" id="pad">
-          <button type="button" data-a="dl">&#9664; Dodge</button>
-          <button type="button" data-a="blk">Block (hold)</button>
-          <button type="button" data-a="dr">Dodge &#9654;</button>
-          <button type="button" data-a="pl">Left punch</button>
-          <button type="button" data-a="star">Star punch</button>
-          <button type="button" data-a="pr">Right punch</button>
-        </div>
       </div>
 
       <aside class="sidebar-col">

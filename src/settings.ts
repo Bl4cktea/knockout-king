@@ -28,6 +28,8 @@ export interface Settings {
   selectedFighterId: string;
   unlockedIdx: number;
   freeSpar: boolean;
+  /** Desktop only: hide the on-screen handheld controls. */
+  hideControls: boolean;
   career: CareerMap;
 }
 
@@ -47,6 +49,7 @@ export const settings: Settings = {
   selectedFighterId: 'gabby',
   unlockedIdx: 0,
   freeSpar: false,
+  hideControls: false,
   career: {
     gabby: defaultRecord(),
     leo: defaultRecord(),
@@ -147,6 +150,7 @@ export function loadSettings(): void {
       settings.unlockedIdx = Math.floor(o.unlockedIdx);
     }
     if (typeof o.freeSpar === 'boolean') settings.freeSpar = o.freeSpar;
+    if (typeof o.hideControls === 'boolean') settings.hideControls = o.hideControls;
     if (typeof o.career === 'object' && o.career !== null) {
       const c = o.career as Record<string, unknown>;
       for (const id of ['gabby', 'leo', 'ivan', 'champ']) {

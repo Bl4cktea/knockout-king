@@ -378,6 +378,31 @@ export function initUI(): () => void {
     if (e.detail > 0) learn.blur();
   });
 
+  // Select: pause a live bout and open the settings and help panel.
+  const pad = el<HTMLElement>('pad');
+  const select = pad.querySelector<HTMLButtonElement>('[data-sys="select"]');
+  select?.addEventListener('click', (e) => {
+    setPaused(true);
+    if (panel.hasAttribute('data-compact') && !panel.hasAttribute('data-expanded')) learn.click();
+    panel.scrollIntoView({ behavior: isReducedMotion() ? 'auto' : 'smooth', block: 'start' });
+    if (e.detail > 0) select.blur();
+  });
+
+  const ctrls = el<HTMLButtonElement>('ctrls');
+  const showCtrls = (): void => {
+    pad.toggleAttribute('data-hide-controls', settings.hideControls);
+    ctrls.textContent = 'Controls: ' + (settings.hideControls ? 'off' : 'on');
+  };
+  showCtrls();
+  ctrls.addEventListener('click', (e) => {
+    settings.hideControls = !settings.hideControls;
+    saveSettings();
+    showCtrls();
+    if (e.detail > 0) ctrls.blur();
+  });
+  // Phone landscape: bring the whole handheld into view when a bout starts.
+  const landscapePhone = matchMedia('(orientation: landscape) and (max-height: 540px)');
+
   renderCircuit();
 
   let lastLabel = '';
@@ -409,6 +434,9 @@ export function initUI(): () => void {
     }
 
     if (G.scene !== lastScene || G.selectedFighter.id !== lastFighterId) {
+      if (G.scene === 'intro' && lastScene !== 'intro' && landscapePhone.matches) {
+        pad.scrollIntoView({ block: 'start' });
+      }
       lastScene = G.scene;
       lastFighterId = G.selectedFighter.id;
       const curIdx = ROSTER.findIndex((f) => f.id === G.selectedFighter.id);
