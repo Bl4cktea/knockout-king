@@ -24,3 +24,6 @@ Thumbs.db
 # Google AI Studio artifacts
 .aistudio/
 metadata.json
+
+# marketing kit (local only, never published)
+marketing/
