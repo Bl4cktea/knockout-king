@@ -134,23 +134,14 @@
             </div>
           </div>
 
-          <button
-            type="button"
-            class="ctl hh-sh hh-sh-l"
-            data-a="blk"
-            title="Block · S"
-            aria-label="Block (hold)"
-          >
-            L
-          </button>
-          <button
-            type="button"
-            class="ctl hh-sh hh-sh-r"
-            data-a="blk"
-            title="Block · S"
-            aria-label="Block (hold)"
-          >
-            R
+          <!-- Touch only: enters full screen, where the controls appear; turns into an exit icon there. -->
+          <button type="button" class="ctl hh-full" data-sys="full" aria-label="Play full screen">
+            <svg class="i-enter" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />
+            </svg>
+            <svg class="i-exit" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M9 4v5H4M15 4v5h5M20 15h-5v5M4 15h5v5" />
+            </svg>
           </button>
 
           <div class="hh-dpad" role="group" aria-label="Move">
@@ -255,9 +246,6 @@
               aria-label="Start or pause"
             >
               Start
-            </button>
-            <button type="button" class="ctl sys" data-sys="full" aria-label="Full screen" hidden>
-              Full screen
             </button>
           </div>
 

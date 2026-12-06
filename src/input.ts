@@ -45,6 +45,40 @@ const isButton = (t: EventTarget | null): boolean => t instanceof HTMLButtonElem
 
 const normKey = (e: KeyboardEvent): string => (e.key.length === 1 ? e.key.toLowerCase() : e.key);
 
+/** Phones and tablets: no hover and a coarse pointer. They get the full-screen play view. */
+export const isTouchUI = (): boolean =>
+  typeof matchMedia !== 'undefined' && matchMedia('(hover: none) and (pointer: coarse)').matches;
+
+let padEl: HTMLElement | null = null;
+export const isFull = (): boolean => padEl?.hasAttribute('data-full') ?? false;
+
+/**
+ * The full-screen play view: the game covers the viewport and the controls appear. It's a CSS
+ * view (data-full), so it works on iPhone, which has no Fullscreen API for pages; where the API
+ * exists we also ask for real full screen to hide the browser bars.
+ */
+export function setFull(on: boolean): void {
+  if (!padEl || isFull() === on) return;
+  padEl.toggleAttribute('data-full', on);
+  padEl
+    .querySelector('[data-sys="full"]')
+    ?.setAttribute('aria-label', on ? 'Exit full screen' : 'Play full screen');
+  if (on && document.fullscreenEnabled && !document.fullscreenElement) {
+    padEl.requestFullscreen().then(
+      // Not every browser can lock orientation; landscape is just nicer, not required.
+      () =>
+        (screen.orientation as { lock?: (o: string) => Promise<void> })
+          .lock?.('landscape')
+          .catch(() => {}),
+      () => {},
+    );
+  }
+  if (!on) {
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+    setPaused(true); // back on the page with no controls: hold the bout until they return
+  }
+}
+
 export function initInput(canvas: HTMLCanvasElement, pad: HTMLElement): void {
   // Light the matching on-screen buttons while a key is down, so the shell doubles as a key guide.
   const light = (a: Action | undefined, on: boolean): void => {
@@ -96,6 +130,8 @@ export function initInput(canvas: HTMLCanvasElement, pad: HTMLElement): void {
 
   canvas.addEventListener('pointerdown', () => {
     ac();
+    // On a phone the controls only exist in full screen, so tapping the game goes there first.
+    if (isTouchUI() && !isFull()) setFull(true);
     if (G.paused) setPaused(false);
     else if (G.scene === 'title' || G.scene === 'win' || G.scene === 'lose') press('start');
   });
@@ -109,24 +145,16 @@ export function initInput(canvas: HTMLCanvasElement, pad: HTMLElement): void {
     if (e.detail > 0) start.blur();
   });
 
+  padEl = pad;
   const full = pad.querySelector<HTMLButtonElement>('[data-sys="full"]');
-  if (full && document.fullscreenEnabled && matchMedia('(pointer: coarse)').matches) {
-    full.hidden = false;
-    full.addEventListener('click', () => {
-      if (document.fullscreenElement) {
-        void document.exitFullscreen();
-        return;
-      }
-      pad.requestFullscreen().then(
-        // Not every browser can lock orientation; landscape is just nicer, not required.
-        () =>
-          (screen.orientation as { lock?: (o: string) => Promise<void> })
-            .lock?.('landscape')
-            .catch(() => {}),
-        () => {},
-      );
-    });
-  }
+  full?.addEventListener('click', () => {
+    ac();
+    setFull(!isFull());
+  });
+  // Leaving the browser's full screen (back gesture, Esc) also leaves our full-screen view.
+  document.addEventListener('fullscreenchange', () => {
+    if (!document.fullscreenElement && isFull()) setFull(false);
+  });
 
   // Several buttons share an action (block is on four), so each gets its own hold source.
   pad.querySelectorAll<HTMLButtonElement>('button[data-a]').forEach((b, i) => {

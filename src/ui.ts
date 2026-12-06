@@ -7,7 +7,7 @@ import { NEUTRAL_POSE, drawBoxer } from './render/opponent';
 import { TRUNK_COLORS } from './fighters/boxer';
 import type { Look } from './fighters/types';
 import { ROSTER, getFighterById } from './fighters/champ';
-import { setPaused, togglePause } from './input';
+import { isFull, isTouchUI, setFull, setPaused, togglePause } from './input';
 import {
   cleanName,
   formatBoutTime,
@@ -410,9 +410,6 @@ export function initUI(): () => void {
     showCtrls();
     if (e.detail > 0) ctrls.blur();
   });
-  // Phone landscape: bring the whole handheld into view when a bout starts.
-  const landscapePhone = matchMedia('(orientation: landscape) and (max-height: 540px)');
-
   renderCircuit();
 
   let lastLabel = '';
@@ -451,11 +448,9 @@ export function initUI(): () => void {
     }
 
     if (G.scene !== lastScene || G.selectedFighter.id !== lastFighterId) {
-      // Lets phone landscape hide the top bar so the ring gets the full height.
-      document.body.toggleAttribute('data-bout', G.scene === 'intro' || G.scene === 'fight');
-      if (G.scene === 'intro' && lastScene !== 'intro' && landscapePhone.matches) {
-        pad.scrollIntoView({ block: 'start' });
-      }
+      // A bout started from the page (circuit list, rematch) needs the controls, which on a
+      // phone only exist in the full-screen view.
+      if (G.scene === 'intro' && lastScene !== 'intro' && isTouchUI() && !isFull()) setFull(true);
       lastScene = G.scene;
       lastFighterId = G.selectedFighter.id;
       const curIdx = ROSTER.findIndex((f) => f.id === G.selectedFighter.id);

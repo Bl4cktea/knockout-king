@@ -188,18 +188,18 @@ canvas#c {
 }
 
 /* On-screen controls: outlined, see-through, icon-only keys (emulator style).
-   Phone portrait: controls under the screen. Phone landscape: controls in the side bars beside
-   a full-height screen. Desktop: a handheld shell that doubles as a key guide. */
+   Desktop: a handheld shell around the screen that doubles as a key guide.
+   Touch: just the screen and a full-screen icon. The controls appear only in the full-screen
+   view (data-full), placed low where thumbs rest. */
 .handheld {
-  /* Two 3-cell clusters side by side must fit beside the page padding and the gap between them. */
   --hh-btn: min(64px, calc((100vw - 32px) / 6));
   --hh-line: rgb(238 240 245 / 0.72);
   --hh-fill: rgb(7 8 13 / 0.4);
+  position: relative;
   display: grid;
   grid-template-columns: 1fr 1fr;
   grid-template-areas:
     'screen screen'
-    'shl shr'
     'dpad face'
     'sys sys';
   gap: 16px 12px;
@@ -207,9 +207,8 @@ canvas#c {
 .handheld .cabinet-bezel {
   grid-area: screen;
 }
-.handheld [hidden],
 .hh-defs {
-  display: none !important;
+  display: none;
 }
 .ctl {
   display: flex;
@@ -247,17 +246,6 @@ canvas#c {
   background: var(--text);
   border-color: var(--text);
   color: var(--bg-deep);
-}
-
-.hh-sh {
-  height: 40px;
-  margin: 0;
-}
-.hh-sh-l {
-  grid-area: shl;
-}
-.hh-sh-r {
-  grid-area: shr;
 }
 
 .hh-dpad,
@@ -307,7 +295,30 @@ canvas#c {
   font-size: 12px;
 }
 
-/* Desktop: a handheld shell around the screen. Keys light the buttons up; hover shows the key. */
+/* Full-screen icon: enter shows corners pointing out, exit shows corners pointing in. */
+.hh-full {
+  display: none;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  border-radius: 50%;
+}
+.hh-full svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.hh-full .i-exit,
+.handheld[data-full] .hh-full .i-enter {
+  display: none;
+}
+.handheld[data-full] .hh-full .i-exit {
+  display: block;
+}
+
+/* Desktop */
 .fine-only {
   display: none;
 }
@@ -317,19 +328,11 @@ canvas#c {
   }
   .handheld {
     --hh-btn: 60px;
-    grid-template-areas:
-      'screen screen'
-      'dpad face'
-      'sys sys';
     padding: 12px 12px 16px;
     background: linear-gradient(180deg, var(--raised) 0%, var(--bg-deep) 100%);
     border: 2px solid #000;
     border-radius: 28px;
     box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08);
-  }
-  .hh-sh,
-  .sys[data-sys='full'] {
-    display: none;
   }
   .ctl:hover:not(.on) {
     border-color: var(--text);
@@ -346,97 +349,126 @@ canvas#c {
   display: none;
 }
 
-/* Phone landscape: the game fills the whole screen and the controls float on top of it.
-   The ring stays 4:3 in the middle; the canvas paints the sides as a darkened continuation of the
-   arena (see extendSides), and the keys sit over those sides, clear of the attack warnings in the
-   middle. L/R go: they'd sit on the HUD, and block is already on the D-pad and the shield. */
-@media (orientation: landscape) and (max-height: 540px) {
-  body[data-bout] .topbar {
+/* Touch: the page shows the screen and the full-screen icon only. No Select/Start: tapping the
+   game starts and resumes it, and leaving full screen pauses it. */
+@media not ((hover: hover) and (pointer: fine)) {
+  .handheld {
+    display: block;
+  }
+  .hh-dpad,
+  .hh-face,
+  .hh-sys,
+  #pause {
+    /* Pause is redundant on touch: leaving full screen pauses, and bouts only run in full screen. */
     display: none;
   }
-  .arena-layout.wrap {
-    padding: 0;
+  .hh-full {
+    display: flex;
+    position: absolute;
+    right: 8px;
+    bottom: 8px;
+    z-index: 2;
   }
-  .stage-col {
-    container-type: inline-size;
+  .handheld:not([data-full]) .hh-full {
+    right: 16px;
+    bottom: 16px;
   }
-  .handheld {
-    /* Keys fill the side area beside the 4:3 ring, never below 44px (50px cells minus margins).
-       cqw is the column's real width, so a desktop-style scrollbar can't push them off screen. */
-    --hh-btn: clamp(50px, calc(((100cqw - 100dvh * 4 / 3) / 2 - 16px) / 3), 64px);
-    --edge-l: max(16px, env(safe-area-inset-left));
-    --edge-r: max(16px, env(safe-area-inset-right));
-    grid-template-columns: auto 1fr auto;
-    grid-template-rows: 1fr auto auto;
+
+  /* Full-screen view: covers the viewport, controls low, exit icon top right. */
+  .handheld[data-full] {
+    /* Two 3-key clusters across the width; never under 50px cells (44px keys). */
+    --hh-btn: max(50px, min(64px, calc((100vw - 16px) / 6)));
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto 1fr auto;
     grid-template-areas:
-      'dpad . face'
-      'sel . start'
-      'full . .';
-    gap: 0;
-    height: 100dvh;
+      'screen screen'
+      '. .'
+      'dpad face';
+    gap: 0 4px;
+    /* The bottom padding keeps the keys low (thumb zone) but not on the very edge. */
+    padding: env(safe-area-inset-top) max(4px, env(safe-area-inset-right))
+      max(32px, 12dvh, env(safe-area-inset-bottom)) max(4px, env(safe-area-inset-left));
+    background: #000;
+    overscroll-behavior: none;
+  }
+  .handheld[data-full] .cabinet-bezel {
     padding: 0;
     border: 0;
     border-radius: 0;
     background: #000;
-    box-shadow: none;
   }
-  .handheld .cabinet-bezel {
-    grid-area: 1 / 1 / -1 / -1;
-    padding: 0;
-    border: 0;
-    border-radius: 0;
-    background: #000;
-  }
-  .handheld canvas#c {
-    width: 100%;
-    height: 100dvh;
-    aspect-ratio: auto;
+  .handheld[data-full] canvas#c {
     border-radius: 0;
   }
-  .handheld .victory-overlay {
+  .handheld[data-full] .victory-overlay {
     inset: 0;
     border-radius: 0;
   }
-  .hh-dpad,
-  .hh-face,
-  .sys {
-    position: relative;
-    z-index: 1;
+  .handheld[data-full] .hh-dpad,
+  .handheld[data-full] .hh-face {
+    display: grid;
   }
-  .hh-dpad,
-  [data-sys='select'],
-  [data-sys='full'] {
-    justify-self: start;
-    margin-left: var(--edge-l);
+  .handheld[data-full] .hh-full {
+    position: fixed;
+    top: max(12px, env(safe-area-inset-top));
+    bottom: auto;
+    right: max(12px, env(safe-area-inset-right));
   }
-  .hh-face,
-  [data-sys='start'] {
-    justify-self: end;
-    margin-right: var(--edge-r);
+  /* Portrait: the exit icon sits just under the screen so it never covers the HUD. */
+  @media (orientation: portrait) {
+    .handheld[data-full] .hh-full {
+      top: calc(env(safe-area-inset-top) + 75vw + 12px);
+    }
   }
-  .hh-sh {
-    display: none;
-  }
-  .hh-sys {
-    display: contents;
-  }
-  .sys {
-    margin-bottom: 12px;
-  }
-  .sys[data-sys='select'] {
-    grid-area: sel;
-  }
-  .sys[data-sys='start'] {
-    grid-area: start;
-  }
-  .sys[data-sys='full'] {
-    grid-area: full;
+  :root:has(.handheld[data-full]) body {
+    overflow: hidden;
   }
 }
-.handheld:fullscreen {
-  border-radius: 0;
-  border: 0;
-  overflow: auto;
+
+/* Touch landscape: on the page the screen fits the height; in full screen the game fills the
+   whole screen (the canvas paints the sides as a darkened arena, see extendSides) and the keys
+   float over those sides, low, clear of the attack warnings in the middle of the ring. */
+@media (not ((hover: hover) and (pointer: fine))) and (orientation: landscape) {
+  .handheld:not([data-full]) .cabinet-bezel {
+    /* Leaves room for the top bar so the whole screen and its full-screen icon fit without scrolling. */
+    width: min(100%, calc((100dvh - 96px) * 4 / 3));
+    margin-inline: auto;
+  }
+  .handheld[data-full] {
+    --hh-btn: clamp(50px, calc(((100vw - 100dvh * 4 / 3) / 2 - 16px) / 3), 64px);
+    grid-template-columns: auto 1fr auto;
+    grid-template-rows: 1fr auto;
+    grid-template-areas:
+      '. . .'
+      'dpad . face';
+    gap: 0;
+    padding: 0;
+  }
+  .handheld[data-full] .cabinet-bezel {
+    grid-area: 1 / 1 / -1 / -1;
+  }
+  .handheld[data-full] canvas#c {
+    width: 100%;
+    height: 100dvh;
+    aspect-ratio: auto;
+  }
+  .handheld[data-full] .hh-dpad,
+  .handheld[data-full] .hh-face {
+    position: relative;
+    z-index: 1;
+    align-self: end;
+    margin-bottom: max(16px, 7dvh, env(safe-area-inset-bottom));
+  }
+  .handheld[data-full] .hh-dpad {
+    margin-left: max(16px, env(safe-area-inset-left));
+  }
+  .handheld[data-full] .hh-face {
+    margin-right: max(16px, env(safe-area-inset-right));
+  }
 }
 
 /* Ringside panels */
