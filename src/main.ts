@@ -1,4 +1,6 @@
 import '@fontsource/press-start-2p/latin-400.css';
+import '@fontsource/space-grotesk/latin-400.css';
+import '@fontsource/space-grotesk/latin-500.css';
 import './style.css';
 import { FEEDBACK_EMAIL, FONT, H, STEP, W } from './config';
 import { initInput, setPaused } from './input';

@@ -135,7 +135,7 @@ export function initUI(): () => void {
     const fighter = challengerFighter(challenger);
     selectFighter(fighter);
     nm.value = settings.name;
-    challengeSub.textContent = `${challenger.name} CHALLENGES YOU!`;
+    challengeSub.textContent = `${challenger.name} wants a bout`;
     renderMiniPortrait(challengeFace, challenger.face, false, 96);
     challengeOverlay.hidden = false;
     el<HTMLButtonElement>('challenge-accept').addEventListener('click', () => {
@@ -160,9 +160,12 @@ export function initUI(): () => void {
   const updateWardrobePreview = (): void => {
     const look = editTarget === 'opp' ? looks.opp : looks.player;
     renderFullPreview(custPreview, look);
-    custTargetBtn.textContent = editTarget === 'opp' ? 'Target: Rival' : 'Target: You';
+    custTargetBtn.textContent =
+      editTarget === 'opp' ? 'Edit you instead' : 'Edit the rival instead';
     custTargetLabel.textContent =
-      editTarget === 'opp' ? `Editing: ${settings.name}` : 'Editing: Your Boxer';
+      editTarget === 'opp' ? `Editing ${settings.name}` : 'Editing your boxer';
+    // Red corner for the rival, blue corner for you.
+    custPreview.closest('.locker-box')?.setAttribute('data-target', editTarget);
   };
 
   const renderCircuit = (): void => {
@@ -173,7 +176,7 @@ export function initUI(): () => void {
       if (r.wins > 0) belts++;
       if (r.bestGrade === 'S') sRanks++;
     }
-    circuitSummary.textContent = `${belts}/4 Rivals Defeated · ${sRanks}/4 S-Rank Medals`;
+    circuitSummary.textContent = `${belts}/4 rivals beaten · ${sRanks}/4 S ranks`;
 
     ROSTER.forEach((f, idx) => {
       let btn = cards[idx];
@@ -203,18 +206,18 @@ export function initUI(): () => void {
       btn.classList.toggle('active', active);
 
       const rankLabel = `0${idx + 1} · ${f.title?.split('·')[0]?.trim() ?? 'CONTENDER'}`;
-      const gradeLabel = rec.bestGrade ? `GRADE ${rec.bestGrade}` : unlocked ? 'OPEN' : 'LOCKED';
+      const gradeLabel = rec.bestGrade ? `Grade ${rec.bestGrade}` : unlocked ? 'Open' : 'Locked';
       const timeLabel =
         rec.wins > 0
-          ? `Best KO ${formatBoutTime(rec.bestTime)} · ${rec.wins}W`
-          : `HP ${f.maxHp} · Target ${f.sRankTime ?? 55}s`;
+          ? `Best KO ${formatBoutTime(rec.bestTime)} · ${rec.wins} ${rec.wins === 1 ? 'win' : 'wins'}`
+          : `${f.maxHp} HP · S rank under ${f.sRankTime ?? 55}s`;
 
       btn.innerHTML = `
         <canvas class="fighter-avatar" width="48" height="48" aria-hidden="true"></canvas>
         <div class="fighter-info">
           <div class="fighter-top">
             <span class="fighter-rank">${rankLabel}</span>
-            <span class="fighter-grade">${gradeLabel}</span>
+            <span class="fighter-grade${rec.bestGrade ? ' earned' : ''}">${gradeLabel}</span>
           </div>
           <div class="fighter-name">${f.name}</div>
           <div class="fighter-meta">${timeLabel}</div>
@@ -334,10 +337,10 @@ export function initUI(): () => void {
     });
     const url = `${location.origin}${location.pathname}#f=${code}`;
     navigator.clipboard.writeText(url).then(
-      () => (shareMsg.textContent = 'Link copied!'),
+      () => (shareMsg.textContent = 'Link copied'),
       () => {
         history.replaceState(null, '', url); // fallback: copy it from the address bar
-        shareMsg.textContent = 'Copy the link from the address bar.';
+        shareMsg.textContent = 'Copy the link from the address bar';
       },
     );
   });
@@ -355,10 +358,17 @@ export function initUI(): () => void {
     ac();
   });
 
+  // data-calm lets the page CSS follow the same reduced-motion choice as the canvas.
+  const syncCalm = (): void => {
+    document.documentElement.toggleAttribute('data-calm', isReducedMotion());
+  };
   rm.checked = isReducedMotion();
+  syncCalm();
+  matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', syncCalm);
   rm.addEventListener('change', () => {
     settings.reduceMotion = rm.checked;
     saveSettings();
+    syncCalm();
   });
 
   // After a mouse click, hand focus back to the page so Space/Enter keep working as game keys.
@@ -427,9 +437,16 @@ export function initUI(): () => void {
       if (showWinOverlay) {
         const curIdx = ROSTER.findIndex((f) => f.id === G.selectedFighter.id);
         const isFinalChamp = curIdx === ROSTER.length - 1;
-        victoryRival.textContent = `${settings.name} DEFEATED${G.newRecord ? ' · NEW RECORD!' : ''}`;
-        victoryStats.textContent = `GRADE ${G.lastGrade || 'A'} · SCORE ${P.score} · TIME ${formatBoutTime(G.boutTime)} · MAX COMBO x${P.maxCombo}`;
-        victoryNextBtn.textContent = isFinalChamp ? 'Defend World Title' : 'Challenge Next Rival';
+        victoryRival.textContent = `${settings.name} defeated${G.newRecord ? ' · New record' : ''}`;
+        // The grade is the one earned thing on the card, so it alone is gold.
+        const grade = document.createElement('span');
+        grade.className = 'earned';
+        grade.textContent = `Grade ${G.lastGrade || 'A'}`;
+        victoryStats.replaceChildren(
+          grade,
+          ` · Score ${P.score} · Time ${formatBoutTime(G.boutTime)} · Max combo ×${P.maxCombo}`,
+        );
+        victoryNextBtn.textContent = isFinalChamp ? 'Defend the title' : 'Next rival';
       }
     }
 
@@ -441,11 +458,11 @@ export function initUI(): () => void {
       lastFighterId = G.selectedFighter.id;
       const curIdx = ROSTER.findIndex((f) => f.id === G.selectedFighter.id);
       if (G.scene === 'win' && curIdx >= 0 && curIdx < ROSTER.length - 1) {
-        nextRival.textContent = 'Challenge Next Rival';
+        nextRival.textContent = 'Next rival';
       } else if (G.scene === 'fight' || G.scene === 'intro') {
-        nextRival.textContent = 'Restart Bout';
+        nextRival.textContent = 'Restart bout';
       } else {
-        nextRival.textContent = 'Fight Contender';
+        nextRival.textContent = 'Fight';
       }
       renderCircuit();
     }
