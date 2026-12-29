@@ -156,7 +156,7 @@ export function initInput(canvas: HTMLCanvasElement, pad: HTMLElement): void {
     if (!document.fullscreenElement && isFull()) setFull(false);
   });
 
-  // Several buttons share an action (block is on four), so each gets its own hold source.
+  // Each button gets its own hold source, so fingers and keys never release each other's block.
   pad.querySelectorAll<HTMLButtonElement>('button[data-a]').forEach((b, i) => {
     const a = b.dataset.a as Action;
     const src = 'p:' + i;

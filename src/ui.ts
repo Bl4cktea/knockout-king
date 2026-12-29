@@ -1,11 +1,6 @@
 import { ac, sfx } from './audio';
 import { EXTRA, FACE_COUNTS, randomFace } from './face/config';
-import type { FaceConfig } from './face/config';
-import { drawFace } from './face/draw';
-import { bodyTone } from './face/palette';
-import { NEUTRAL_POSE, drawBoxer } from './render/opponent';
 import { TRUNK_COLORS } from './fighters/boxer';
-import type { Look } from './fighters/types';
 import { ROSTER, getFighterById } from './fighters/champ';
 import { isFull, isTouchUI, setFull, setPaused, togglePause } from './input';
 import {
@@ -18,8 +13,13 @@ import {
 } from './settings';
 import { challengerFighter, decodeChallenger, encodeChallenger } from './share';
 import { newFight, selectFighter } from './sim/flow';
-import { G, P, looks } from './sim/state';
+import { G, looks } from './sim/state';
+import { initPad } from './ui-pad';
+import { renderFullPreview, renderMiniPortrait } from './ui-portrait';
+import { initResults } from './ui-results';
 import { pickOne } from './util/random';
+import { VENUES } from './venues';
+import { saveView, savedView } from './view-mode';
 
 const el = <T extends HTMLElement>(id: string): T => {
   const e = document.getElementById(id);
@@ -38,47 +38,8 @@ const GEAR_PRESETS = [
   EXTRA.headband | EXTRA.shades,
 ];
 
-/** Render a crisp mini avatar canvas of a fighter's procedural face. */
-function renderMiniPortrait(
-  cv: HTMLCanvasElement,
-  face: FaceConfig,
-  defeated: boolean,
-  size = 48,
-): void {
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  cv.width = size * dpr;
-  cv.height = size * dpr;
-  const ctx = cv.getContext('2d');
-  if (!ctx) return;
-  ctx.scale(dpr, dpr);
-  ctx.fillStyle = bodyTone(face.skin).dark;
-  ctx.fillRect(0, 0, size, size);
-  ctx.save();
-  ctx.translate(size / 2, size / 2 - 3);
-  const s = (size / 48) * 0.36;
-  ctx.scale(s, s);
-  drawFace(ctx, face, {
-    expr: defeated ? 'stunned' : 'taunt',
-    t: 1.2,
-    damage: defeated ? 0.45 : 0,
-  });
-  ctx.restore();
-}
-
-/** Full-body preview for the wardrobe: the same figure the ring draws, in guard stance. */
-function renderFullPreview(cv: HTMLCanvasElement, look: Look): void {
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const w = 220;
-  const h = 320;
-  cv.width = w * dpr;
-  cv.height = h * dpr;
-  const ctx = cv.getContext('2d');
-  if (!ctx) return;
-  ctx.scale(dpr, dpr);
-  ctx.translate(w / 2, 82);
-  ctx.scale(0.5, 0.5);
-  drawBoxer(ctx, look, NEUTRAL_POSE);
-}
+const LOCK =
+  '<svg class="lock" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V7a5 5 0 0 1 10 0v3h1.5v11h-13V10zm2.5 0h5V7a2.5 2.5 0 0 0-5 0z" /></svg>';
 
 /** Wire up the panel under the canvas. Returns a cheap per-frame sync for button state. */
 export function initUI(): () => void {
@@ -96,12 +57,10 @@ export function initUI(): () => void {
   const custTargetBtn = el<HTMLButtonElement>('cust-target');
   const custTargetLabel = el<HTMLElement>('cust-target-label');
 
-  // Victory celebration overlay elements
-  const victoryOverlay = el<HTMLElement>('victory-overlay');
-  const victoryRival = el<HTMLElement>('victory-rival');
-  const victoryStats = el<HTMLElement>('victory-stats');
   const victoryNextBtn = el<HTMLButtonElement>('victory-next');
   const victoryRematchBtn = el<HTMLButtonElement>('victory-rematch');
+  const syncResults = initResults();
+  const syncPad = initPad(el('pad'));
 
   let editTarget: 'opp' | 'player' = 'opp';
 
@@ -176,7 +135,7 @@ export function initUI(): () => void {
       if (r.wins > 0) belts++;
       if (r.bestGrade === 'S') sRanks++;
     }
-    circuitSummary.textContent = `${belts}/4 rivals beaten · ${sRanks}/4 S ranks`;
+    circuitSummary.textContent = `${belts}/4 rivals beaten · ${sRanks}/4 S grades`;
 
     ROSTER.forEach((f, idx) => {
       let btn = cards[idx];
@@ -184,7 +143,6 @@ export function initUI(): () => void {
         btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'fighter-card';
-        btn.setAttribute('role', 'listitem');
         btn.addEventListener('click', (e) => {
           ac();
           setPaused(false);
@@ -194,8 +152,13 @@ export function initUI(): () => void {
           renderCircuit();
           if (e.detail > 0) btn?.blur();
         });
+        btn.dataset.venue = f.id;
         cards[idx] = btn;
-        circuitGrid.appendChild(btn);
+        // The list item wraps the button, so it is still announced as a button.
+        const item = document.createElement('div');
+        item.setAttribute('role', 'listitem');
+        item.append(btn);
+        circuitGrid.append(item);
       }
 
       const unlocked = settings.freeSpar || idx <= settings.unlockedIdx;
@@ -205,28 +168,34 @@ export function initUI(): () => void {
       btn.disabled = !unlocked;
       btn.classList.toggle('active', active);
 
-      const rankLabel = `0${idx + 1} · ${f.title?.split('·')[0]?.trim() ?? 'CONTENDER'}`;
-      const gradeLabel = rec.bestGrade ? `Grade ${rec.bestGrade}` : unlocked ? 'Open' : 'Locked';
-      const timeLabel =
-        rec.wins > 0
+      if (active) btn.setAttribute('aria-current', 'true');
+      else btn.removeAttribute('aria-current');
+
+      const title = f.title?.split('·')[0]?.trim() ?? 'Contender';
+      const badge = rec.bestGrade
+        ? `<span class="fighter-grade earned" data-grade="${rec.bestGrade}"><span class="sr-only">Best grade </span>${rec.bestGrade}</span>`
+        : `<span class="fighter-grade">${unlocked ? 'Open' : `${LOCK} Locked`}</span>`;
+      const before = ROSTER[idx - 1];
+      const meta = !unlocked
+        ? `Beat ${before?.name ?? 'the last rival'} first`
+        : rec.wins > 0
           ? `Best KO ${formatBoutTime(rec.bestTime)} · ${rec.wins} ${rec.wins === 1 ? 'win' : 'wins'}`
-          : `${f.maxHp} HP · S rank under ${f.sRankTime ?? 55}s`;
+          : `${f.maxHp} HP · S grade under ${f.sRankTime ?? 55}s`;
 
       btn.innerHTML = `
-        <canvas class="fighter-avatar" width="48" height="48" aria-hidden="true"></canvas>
-        <div class="fighter-info">
-          <div class="fighter-top">
-            <span class="fighter-rank">${rankLabel}</span>
-            <span class="fighter-grade${rec.bestGrade ? ' earned' : ''}">${gradeLabel}</span>
-          </div>
-          <div class="fighter-name">${f.name}</div>
-          <div class="fighter-meta">${timeLabel}</div>
-        </div>
+        <canvas class="fighter-avatar" width="56" height="56" aria-hidden="true"></canvas>
+        <span class="fighter-info">
+          <span class="fighter-venue">${VENUES[f.id] ?? ''}</span>
+          <span class="fighter-name">${f.name}</span>
+          <span class="fighter-meta">${title}</span>
+          <span class="fighter-meta">${meta}</span>
+        </span>
+        ${badge}
       `;
       const avatarCv = btn.querySelector<HTMLCanvasElement>('.fighter-avatar');
       if (avatarCv) {
         const faceToDraw = active ? looks.opp.face : f.look.face;
-        renderMiniPortrait(avatarCv, faceToDraw, rec.wins > 0);
+        renderMiniPortrait(avatarCv, faceToDraw, rec.wins > 0, 56, !unlocked);
       }
     });
     updateWardrobePreview();
@@ -299,6 +268,35 @@ export function initUI(): () => void {
     newFight(G.selectedFighter);
     renderCircuit();
     if (e.detail > 0) victoryRematchBtn.blur();
+  });
+
+  el<HTMLButtonElement>('defeat-rematch').addEventListener('click', () =>
+    victoryRematchBtn.click(),
+  );
+  el<HTMLButtonElement>('defeat-circuit').addEventListener('click', () => {
+    setFull(false);
+    circuitGrid.scrollIntoView({
+      behavior: isReducedMotion() ? 'auto' : 'smooth',
+      block: 'center',
+    });
+    cards
+      .find((c) => !c.disabled && c.classList.contains('active'))
+      ?.focus({ preventScroll: true });
+  });
+
+  // The view is picked once, while the page loads, so changing it reloads the page.
+  const showing = new URLSearchParams(location.search).get('view') ?? savedView() ?? '3d';
+  document.querySelectorAll<HTMLInputElement>('input[name="view"]').forEach((r) => {
+    r.checked = r.value === showing;
+    r.addEventListener('change', () => {
+      if (!r.checked) return;
+      saveView(r.value === '2d' ? '2d' : '3d');
+      // ?view= in the address would win over the choice just made, so take it out.
+      const url = new URL(location.href);
+      url.searchParams.delete('view');
+      if (url.href === location.href) location.reload();
+      else location.replace(url);
+    });
   });
 
   nm.addEventListener('input', () => {
@@ -416,7 +414,6 @@ export function initUI(): () => void {
   let lastDisabled = false;
   let lastScene = G.scene;
   let lastFighterId = G.selectedFighter.id;
-  let lastWinShown = false;
 
   return () => {
     if (!panel.hasAttribute('data-compact') && G.scene !== 'title')
@@ -426,26 +423,8 @@ export function initUI(): () => void {
     if (label !== lastLabel) pause.textContent = lastLabel = label;
     if (disabled !== lastDisabled) pause.disabled = lastDisabled = disabled;
 
-    // Show the interactive Victory Celebration Overlay once the K.O. banner clears on a win
-    const showWinOverlay = G.scene === 'win' && !G.banner && !G.paused;
-    if (showWinOverlay !== lastWinShown) {
-      lastWinShown = showWinOverlay;
-      victoryOverlay.hidden = !showWinOverlay;
-      if (showWinOverlay) {
-        const curIdx = ROSTER.findIndex((f) => f.id === G.selectedFighter.id);
-        const isFinalChamp = curIdx === ROSTER.length - 1;
-        victoryRival.textContent = `${settings.name} defeated${G.newRecord ? ' · New record' : ''}`;
-        // The grade is the one earned thing on the card, so it alone is gold.
-        const grade = document.createElement('span');
-        grade.className = 'earned';
-        grade.textContent = `Grade ${G.lastGrade || 'A'}`;
-        victoryStats.replaceChildren(
-          grade,
-          ` · Score ${P.score} · Time ${formatBoutTime(G.boutTime)} · Max combo ×${P.maxCombo}`,
-        );
-        victoryNextBtn.textContent = isFinalChamp ? 'Defend the title' : 'Next rival';
-      }
-    }
+    syncResults();
+    syncPad();
 
     if (G.scene !== lastScene || G.selectedFighter.id !== lastFighterId) {
       // A bout started from the page (circuit list, rematch) needs the controls, which on a
