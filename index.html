@@ -139,6 +139,25 @@
             </svg>
           </button>
 
+          <!-- Full screen on touch only: faint, in the empty corner across from the exit icon. -->
+          <div class="hh-quick">
+            <button type="button" id="quick-pause" aria-label="Pause">
+              <svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M8.5 5.5v13M15.5 5.5v13" />
+              </svg>
+              <svg class="i-play" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M8 5.5v13l10-6.5z" />
+              </svg>
+            </button>
+            <button type="button" id="quick-mute" aria-label="Sound" aria-pressed="true">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 9.5v5h3.5l4.5 4v-13l-4.5 4z" />
+                <path class="i-waves" d="M15.5 9.5a4 4 0 0 1 0 5M18 7a7.5 7.5 0 0 1 0 10" />
+                <path class="i-cross" d="M15.5 9.5l5 5M20.5 9.5l-5 5" />
+              </svg>
+            </button>
+          </div>
+
           <!-- Left hand moves and defends, right hand attacks. Each picture is a dark base with a cap
 that sinks onto it; colours come from custom properties set in style.css and ui-pad.ts. -->
           <div class="hh-dpad" role="group" aria-label="Move and block">

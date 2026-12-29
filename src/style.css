@@ -706,6 +706,53 @@ canvas#gl {
   display: block;
 }
 
+/* Pause and sound, in full screen only. Small and faint so the fight stays the focus; the touch
+   area reaches past what is drawn. */
+.hh-quick {
+  display: none;
+}
+.hh-quick button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: #2c3248;
+  color: #fff;
+  opacity: 0.55;
+  touch-action: manipulation;
+}
+.hh-quick button::before {
+  content: '';
+  position: absolute;
+  inset: -7px;
+}
+.hh-quick button:is(:active, :focus-visible),
+[data-paused] .hh-quick button {
+  opacity: 1;
+}
+.hh-quick svg {
+  width: 62%;
+  height: 62%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.hh-quick .i-play,
+.hh-quick [aria-pressed='true'] .i-cross,
+.hh-quick [aria-pressed='false'] .i-waves,
+[data-paused] .hh-quick .i-pause {
+  display: none;
+}
+[data-paused] .hh-quick .i-play {
+  display: block;
+}
+
 /* Desktop */
 .fine-only {
   display: none;
@@ -825,6 +872,15 @@ canvas#gl {
   .handheld[data-full] .hh-face {
     display: grid;
   }
+  .handheld[data-full][data-live] .hh-quick {
+    position: fixed;
+    top: max(16px, env(safe-area-inset-top));
+    left: max(14px, env(safe-area-inset-left));
+    z-index: 11;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
   .handheld[data-full] .hh-full {
     position: fixed;
     top: max(12px, env(safe-area-inset-top));
@@ -836,6 +892,10 @@ canvas#gl {
     /* 2D: the exit icon sits just under the 4:3 screen so it never covers the HUD. */
     .handheld[data-full] .hh-full {
       top: calc(env(safe-area-inset-top) + 75vw + 12px);
+    }
+    .handheld[data-full][data-live] .hh-quick {
+      top: calc(env(safe-area-inset-top) + 75vw + 17px);
+      flex-direction: row;
     }
     /* 3D: the ring takes all the room above the keys, and the icon sits just below the
        entrance's name plate, which grows with the screen like the overlay's own units do (layoutFor in overlay-screen). */
@@ -860,6 +920,9 @@ canvas#gl {
     }
     .handheld[data-full]:has([data-3d]) .hh-full {
       top: calc(env(safe-area-inset-top) + clamp(88px, 96 / 390 * 100vw, 154px) + 10px);
+    }
+    .handheld[data-full][data-live]:has([data-3d]) .hh-quick {
+      top: calc(env(safe-area-inset-top) + clamp(88px, 96 / 390 * 100vw, 154px) + 15px);
     }
     /* A result card has replaced the scoreboard: move up, out of the card's way. */
     .handheld[data-full]:has([data-3d] .victory-overlay:not([hidden])) .hh-full {

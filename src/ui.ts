@@ -48,6 +48,9 @@ export function initUI(): () => void {
   const swap = el<HTMLButtonElement>('swapf');
   const pause = el<HTMLButtonElement>('pause');
   const mute = el<HTMLButtonElement>('mute');
+  // Full-screen copies of the page's Pause and Sound buttons.
+  const quickPause = el<HTMLButtonElement>('quick-pause');
+  const quickMute = el<HTMLButtonElement>('quick-mute');
   const rm = el<HTMLInputElement>('rm');
   const freeSpar = el<HTMLInputElement>('freespar');
   const nextRival = el<HTMLButtonElement>('next-rival');
@@ -60,7 +63,8 @@ export function initUI(): () => void {
   const victoryNextBtn = el<HTMLButtonElement>('victory-next');
   const victoryRematchBtn = el<HTMLButtonElement>('victory-rematch');
   const syncResults = initResults();
-  const syncPad = initPad(el('pad'));
+  const padBox = el('pad');
+  const syncPad = initPad(padBox);
 
   let editTarget: 'opp' | 'player' = 'opp';
 
@@ -369,6 +373,7 @@ export function initUI(): () => void {
 
   const showMute = (): void => {
     mute.textContent = 'Sound: ' + (settings.muted ? 'off' : 'on');
+    quickMute.setAttribute('aria-pressed', String(!settings.muted));
   };
   showMute();
   mute.addEventListener('click', () => {
@@ -392,7 +397,9 @@ export function initUI(): () => void {
   });
 
   // After a mouse click, hand focus back to the page so Space/Enter keep working as game keys.
-  for (const b of [shuffle, swap, pause, mute, shareBtn]) {
+  quickPause.addEventListener('click', () => pause.click());
+  quickMute.addEventListener('click', () => mute.click());
+  for (const b of [shuffle, swap, pause, mute, shareBtn, quickPause, quickMute]) {
     b.addEventListener('click', (e) => {
       if (e.detail > 0) b.blur();
     });
@@ -443,8 +450,15 @@ export function initUI(): () => void {
       panel.setAttribute('data-compact', '');
     const label = G.paused ? 'Resume' : 'Pause';
     const disabled = !G.paused && G.scene !== 'intro' && G.scene !== 'fight';
-    if (label !== lastLabel) pause.textContent = lastLabel = label;
-    if (disabled !== lastDisabled) pause.disabled = lastDisabled = disabled;
+    if (label !== lastLabel) {
+      pause.textContent = lastLabel = label;
+      quickPause.setAttribute('aria-label', label);
+      padBox.toggleAttribute('data-paused', G.paused);
+    }
+    if (disabled !== lastDisabled) {
+      pause.disabled = lastDisabled = disabled;
+      padBox.toggleAttribute('data-live', !disabled);
+    }
 
     syncResults();
     syncPad();
