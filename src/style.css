@@ -110,6 +110,23 @@ canvas#c {
   touch-action: none;
   -webkit-tap-highlight-color: transparent;
 }
+/* The 3D ring sits exactly under the main canvas, which then only draws the HUD. */
+canvas#gl {
+  position: absolute;
+  inset: 8px;
+  width: calc(100% - 16px);
+  height: calc(100% - 16px);
+  border-radius: 8px;
+  pointer-events: none;
+  visibility: hidden;
+}
+[data-3d] canvas#gl {
+  visibility: visible;
+}
+[data-3d] canvas#c {
+  position: relative;
+  background: transparent;
+}
 
 /* Victory and challenge cards over the ring */
 .victory-overlay {
@@ -402,6 +419,12 @@ canvas#c {
     background: #000;
   }
   .handheld[data-full] canvas#c {
+    border-radius: 0;
+  }
+  .handheld[data-full] canvas#gl {
+    inset: 0;
+    width: 100%;
+    height: 100%;
     border-radius: 0;
   }
   .handheld[data-full] .victory-overlay {

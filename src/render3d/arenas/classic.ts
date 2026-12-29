@@ -1,59 +1,52 @@
-// THROWAWAY SPIKE: ring, crowd and lights.
 import * as THREE from 'three';
-import { part, toon } from './boxer';
+import { RING_HALF as R, RING_Z as CZ } from '../layout';
+import type { Quality } from '../quality';
+import { at } from '../../util/math';
+import { canvasTexture, disposeTree, part, toon } from '../toon';
+import type { Arena } from './index';
 
-const R = 5.6;
-const CZ = 1;
-
-export interface Arena {
-  frontRopes: THREE.Group;
-  tick(t: number, hype: number, shake: number): void;
-}
-
-export function buildArena(scene: THREE.Scene): Arena {
+/** The title-bout hall: blue mat, red apron, banked crowd and a moving light rig. */
+export function buildClassic(q: Quality): Arena {
+  const root = new THREE.Group();
   // mat with a painted emblem
-  const c = document.createElement('canvas');
-  c.width = c.height = 1024;
-  const g = c.getContext('2d') as CanvasRenderingContext2D;
-  g.fillStyle = '#3346c4';
-  g.fillRect(0, 0, 1024, 1024);
-  g.strokeStyle = '#ffd23f';
-  g.lineWidth = 16;
-  g.strokeRect(50, 50, 924, 924);
-  g.beginPath();
-  g.arc(512, 512, 250, 0, 7);
-  g.fillStyle = '#2a3aa8';
-  g.fill();
-  g.stroke();
-  g.fillStyle = '#ffd23f';
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.font = '900 250px system-ui,sans-serif';
-  g.fillText('KK', 512, 528);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
+  const tex = canvasTexture(1024, 1024, (g) => {
+    g.fillStyle = '#3346c4';
+    g.fillRect(0, 0, 1024, 1024);
+    g.strokeStyle = '#ffd23f';
+    g.lineWidth = 16;
+    g.strokeRect(50, 50, 924, 924);
+    g.beginPath();
+    g.arc(512, 512, 250, 0, 7);
+    g.fillStyle = '#2a3aa8';
+    g.fill();
+    g.stroke();
+    g.fillStyle = '#ffd23f';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.font = '900 250px system-ui,sans-serif';
+    g.fillText('KK', 512, 528);
+  });
   const S = R * 2 + 1.2;
   const mat = new THREE.Mesh(new THREE.PlaneGeometry(S, S), toon('#ffffff', { map: tex }));
   mat.rotation.x = -Math.PI / 2;
   mat.position.z = CZ;
   mat.receiveShadow = true;
-  scene.add(mat);
-  part(new THREE.BoxGeometry(S, 1.5, S), toon('#b3202f'), scene, 0, -0.76, CZ, false);
-  part(new THREE.BoxGeometry(S + 0.1, 0.18, S + 0.1), toon('#ffd23f'), scene, 0, -0.12, CZ, false);
+  root.add(mat);
+  part(new THREE.BoxGeometry(S, 1.5, S), toon('#b3202f'), root, 0, -0.76, CZ, false);
+  part(new THREE.BoxGeometry(S + 0.1, 0.18, S + 0.1), toon('#ffd23f'), root, 0, -0.12, CZ, false);
   const floor = new THREE.Mesh(new THREE.CircleGeometry(40, 48), toon('#0d1130'));
   floor.rotation.x = -Math.PI / 2;
   floor.position.y = -1.5;
-  scene.add(floor);
+  root.add(floor);
 
   // posts and ropes
   const front = new THREE.Group();
-  scene.add(front);
+  root.add(front);
   const cols = ['#3a86ff', '#f1f3f9', '#e63946'];
   const ropes: THREE.Mesh[] = [];
   for (const sx of [-1, 1])
     for (const sz of [-1, 1]) {
-      const p = sz > 0 ? front : scene;
+      const p = sz > 0 ? front : root;
       const [x, z] = [sx * R, CZ + sz * R];
       part(new THREE.CylinderGeometry(0.17, 0.17, 3.3, 16), toon('#4654a3'), p, x, 1.6, z);
       part(new THREE.SphereGeometry(0.24, 16, 12), toon('#ffd23f'), p, x, 3.3, z);
@@ -76,7 +69,7 @@ export function buildArena(scene: THREE.Scene): Arena {
       const r = part(
         geo,
         toon(col),
-        !side && s > 0 ? front : scene,
+        !side && s > 0 ? front : root,
         side ? s * R : 0,
         1.05 + i * 0.75,
         side ? CZ : CZ + s * R,
@@ -90,7 +83,7 @@ export function buildArena(scene: THREE.Scene): Arena {
   // crowd: one draw call each for bodies and heads, bounced in the shader
   const uni = { uT: { value: 0 }, uH: { value: 0 } };
   const spots: [number, number, number][] = [];
-  for (let tier = 0; tier < 7; tier++) {
+  for (let tier = 0; tier < q.crowdRows; tier++) {
     const rad = 10 + tier * 1.5;
     const n = Math.floor((Math.PI * 2 * rad) / 1.15);
     for (let i = 0; i < n; i++) {
@@ -102,7 +95,7 @@ export function buildArena(scene: THREE.Scene): Arena {
       toon('#161b45', { side: THREE.BackSide }),
     );
     step.position.set(0, -1.6 + tier * 0.95, CZ);
-    scene.add(step);
+    root.add(step);
   }
   const bounce = (m: THREE.Material): THREE.Material => {
     m.onBeforeCompile = (s) => {
@@ -134,10 +127,10 @@ export function buildArena(scene: THREE.Scene): Arena {
     bodies.setMatrixAt(i, m4.makeTranslation(x, y, z));
     heads.setMatrixAt(i, m4.makeTranslation(x, y + 1.05, z));
     bodies.setColorAt(i, col.setHSL((i * 0.381) % 1, 0.45, 0.13));
-    heads.setColorAt(i, col.set(skins[(i * 7) % 4] as string).multiplyScalar(0.32));
+    heads.setColorAt(i, col.set(at(skins, i * 7)).multiplyScalar(0.32));
   });
   bodies.frustumCulled = heads.frustumCulled = false;
-  scene.add(bodies, heads);
+  root.add(bodies, heads);
 
   // camera flashes in the stands
   const flashes = Array.from({ length: 10 }, () => {
@@ -145,29 +138,29 @@ export function buildArena(scene: THREE.Scene): Arena {
       new THREE.CircleGeometry(0.45, 12),
       new THREE.MeshBasicMaterial({ color: '#fffbe6', transparent: true, depthWrite: false }),
     );
-    scene.add(p);
+    root.add(p);
     return p;
   });
 
   // lights
-  scene.add(new THREE.HemisphereLight('#9fb4ff', '#2b1d4a', 1.5));
+  root.add(new THREE.HemisphereLight('#9fb4ff', '#2b1d4a', 1.5));
   const key = new THREE.DirectionalLight('#fff1d0', 2.6);
   key.position.set(3.5, 9, 6.5);
   key.target.position.set(0, 1, 0.5);
-  key.castShadow = true;
-  key.shadow.mapSize.set(1024, 1024);
+  key.castShadow = q.shadow > 0;
+  key.shadow.mapSize.set(q.shadow || 1, q.shadow || 1);
   Object.assign(key.shadow.camera, { left: -6, right: 6, top: 7, bottom: -6, far: 25 });
   key.shadow.camera.updateProjectionMatrix();
-  scene.add(key, key.target);
+  root.add(key, key.target);
   const rim = new THREE.DirectionalLight('#5fa8ff', 1.4);
   rim.position.set(-5, 5, -6);
-  scene.add(rim);
+  root.add(rim);
 
   // light rig with soft visible beams
   const beams: THREE.Mesh[] = [];
   for (let i = 0; i < 4; i++) {
     const x = (i - 1.5) * 3.4;
-    part(new THREE.CylinderGeometry(0.3, 0.45, 0.6, 14), toon('#2a2f55'), scene, x, 10, -3);
+    part(new THREE.CylinderGeometry(0.3, 0.45, 0.6, 14), toon('#2a2f55'), root, x, 10, -3);
     const cone = new THREE.Mesh(
       new THREE.ConeGeometry(2.1, 10, 28, 1, true).translate(0, -5, 0),
       new THREE.ShaderMaterial({
@@ -184,14 +177,16 @@ export function buildArena(scene: THREE.Scene): Arena {
       }),
     );
     cone.position.set(x, 9.8, -3);
-    scene.add(cone);
+    root.add(cone);
     beams.push(cone);
   }
-  part(new THREE.BoxGeometry(14, 0.2, 0.2), toon('#2a2f55'), scene, 0, 10.4, -3, false);
+  part(new THREE.BoxGeometry(14, 0.2, 0.2), toon('#2a2f55'), root, 0, 10.4, -3, false);
 
   return {
+    root,
     frontRopes: front,
-    tick(t, hype, shake) {
+    dispose: () => disposeTree(root),
+    update(t, hype, shake) {
       uni.uT.value = t;
       uni.uH.value = hype;
       beams.forEach((b, i) => (b.rotation.z = Math.sin(t * 0.7 + i) * 0.16));
@@ -205,10 +200,10 @@ export function buildArena(scene: THREE.Scene): Arena {
             0.6),
       );
       flashes.forEach((f, i) => {
-        const on = hype > 0.3 && Math.floor(t * 9 + i * 1.7) % 4 === 0;
+        const on = hype > 0.3 && (t * 0.9 + i * 0.37) % 1 < 0.08;
         f.visible = on;
         if (!on) return;
-        const s = spots[(Math.floor(t * 9) * 131 + i * 97) % spots.length] as [
+        const s = spots[(Math.floor(t * 0.9 + i * 0.37) * 131 + i * 97) % spots.length] as [
           number,
           number,
           number,

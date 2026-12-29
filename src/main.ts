@@ -7,6 +7,7 @@ import { initInput, setPaused } from './input';
 import { render } from './render';
 import { buildBackground } from './render/background';
 import { loadSettings } from './settings';
+import type { View3D } from './render3d';
 import { press } from './sim/combat';
 import { step } from './sim/step';
 import { G, O, P, looks } from './sim/state';
@@ -38,6 +39,40 @@ let scale = 1;
 let ox = 0;
 let bg: HTMLCanvasElement | null = null;
 let needFit = true;
+
+// The 3D view loads after the page is playable, on its own canvas under the 2D one. If it can't
+// start, breaks or crawls, the 2D view simply carries on. ?view=2d or ?view=3d forces a choice.
+const glCanvas = document.getElementById('gl') as HTMLCanvasElement;
+const forced = new URLSearchParams(location.search).get('view');
+let view: View3D | null = null;
+let show3D = false;
+if (forced !== '2d') {
+  import('./render3d')
+    .then(({ create3D }) => {
+      view = create3D(glCanvas);
+      needFit = true;
+    })
+    .catch((e: unknown) => console.warn('3D view unavailable, staying in 2D', e));
+}
+
+function drop3D(reason: unknown): void {
+  console.warn('Switching to the 2D view', reason);
+  view?.dispose();
+  view = null;
+}
+
+/** Pick the view for this frame. A bout never changes look halfway unless 3D stops working. */
+function choose3D(): boolean {
+  const busy = G.scene === 'intro' || G.scene === 'fight';
+  if (view?.tooSlow && !busy && forced !== '3d') drop3D('too slow on this device');
+  const want = !!view && !view.lost && (show3D || !busy);
+  if (want !== show3D) {
+    show3D = want;
+    cv.parentElement?.toggleAttribute('data-3d', want);
+  }
+  return want;
+}
+
 function fit(): void {
   needFit = false;
   // Sharp on high-DPI screens, but capped so fill cost stays reasonable on phones.
@@ -54,6 +89,7 @@ function fit(): void {
     pw = Math.max(1, Math.min(1280, Math.round(box.width * dpr)));
     ph = Math.round((pw * H) / W);
   }
+  view?.resize(box.width, box.height);
   if (pw === cv.width && ph === cv.height && bg) return;
   cv.width = pw;
   cv.height = ph;
@@ -68,20 +104,31 @@ addEventListener('resize', () => (needFit = true));
 let last = performance.now();
 let acc = 0;
 function frame(now: number): void {
-  const dt = Math.min((now - last) / 1000, 0.1);
+  const raw = (now - last) / 1000;
+  const dt = Math.min(raw, 0.1);
   last = now;
+  const in3D = choose3D();
   if (!G.paused) {
+    // Slow motion takes the same number of smaller steps, so it stays smooth.
+    const h = STEP * (in3D && view ? view.rate(dt) : 1);
     acc += dt;
     let n = 0;
     while (acc >= STEP && n < 30) {
-      step(STEP);
+      step(h);
+      if (in3D) view?.afterStep();
       acc -= STEP;
       n++;
     }
     if (n === 30) acc = 0;
   }
   if (needFit) fit();
-  if (bg) render(ctx as CanvasRenderingContext2D, bg, scale, ox);
+  if (in3D && view) {
+    try {
+      view.render(ctx as CanvasRenderingContext2D, raw, now / 1000, scale, ox);
+    } catch (e) {
+      drop3D(e);
+    }
+  } else if (bg) render(ctx as CanvasRenderingContext2D, bg, scale, ox);
   sync();
   requestAnimationFrame(frame);
 }
@@ -89,5 +136,5 @@ requestAnimationFrame(frame);
 
 // Handy for poking at the game from the dev console; stripped from production builds.
 if (import.meta.env.DEV) {
-  Object.assign(window, { __kk: { G, P, O, looks, press, setPaused, step } });
+  Object.assign(window, { __kk: { G, P, O, looks, press, setPaused, step, view: () => view } });
 }
