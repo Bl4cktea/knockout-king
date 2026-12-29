@@ -70,7 +70,7 @@ export class Trail {
     const head = reach(t);
     const end = reach(Math.max(0, t - 0.4));
     this.a.set(P.x * DODGE + punch.hand * GUARD.x, GUARD.y, GUARD.z);
-    this.b.copy(target).add(this.p.set(punch.hand * 0.25, -0.15, 0.85));
+    this.b.copy(target).add(this.p.set(punch.hand * 0.88, -0.14, 0.84));
     this.side.subVectors(this.b, this.a).normalize();
     this.side.cross(this.p.subVectors(cam.position, this.b)).normalize();
     for (let i = 0; i < STEPS; i++) {

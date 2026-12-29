@@ -180,7 +180,8 @@ export function posePlayer(b: Boxer, foe: Boxer, showFace: boolean): void {
 
   b.root.position.set(P.x * DODGE, jump * 0.22 + flat * 0.22 + spring * swing, YOU_Z - lunge);
   // Winners turn round to the crowd.
-  b.root.rotation.set(0, Math.PI - win * (Math.PI - 0.45), 0);
+  // The win camera comes round to your front, so you only half turn towards it.
+  b.root.rotation.set(0, Math.PI - win * 0.25, 0);
   b.root.rotation.x = -flat * 1.35;
 
   const tuck = Math.abs(slip) * 0.2 + guard * 0.14 + winded * 0.12 + Math.abs(jolt) * 0.06;

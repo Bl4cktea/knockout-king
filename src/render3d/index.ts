@@ -27,12 +27,12 @@ class Corner {
     private place: (b: Boxer) => void,
   ) {}
   /** Returns true when the boxer was rebuilt. */
-  sync(look: Look): boolean {
-    const key = lookKey(look);
+  sync(look: Look, build: string): boolean {
+    const key = build + lookKey(look);
     if (key === this.key) return false;
     if (this.key) this.boxer.dispose();
     this.key = key;
-    this.boxer = new Boxer(look);
+    this.boxer = new Boxer(look, build);
     this.place(this.boxer);
     this.scene.add(this.boxer.root);
     return true;
@@ -96,8 +96,8 @@ export class View3D {
       this.scene.add(this.arena.root);
       this.applySize();
     }
-    this.foe.sync(looks.opp);
-    return this.you.sync(looks.player);
+    this.foe.sync(looks.opp, id);
+    return this.you.sync(looks.player, 'player');
   }
 
   private applySize(): void {
