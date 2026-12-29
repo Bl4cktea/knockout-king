@@ -152,6 +152,7 @@ export class View3D {
   }
 
   dispose(): void {
+    this.impact.dispose();
     this.renderer.dispose();
   }
 }
