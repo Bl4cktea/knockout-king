@@ -9,6 +9,7 @@ import { render } from './render';
 import { buildBackground } from './render/background';
 import { loadSettings } from './settings';
 import type { View3D } from './render3d';
+import { measureScreen } from './render3d/overlay-screen';
 import { press } from './sim/combat';
 import { step } from './sim/step';
 import { G, O, P, looks } from './sim/state';
@@ -79,11 +80,17 @@ function fit(): void {
   // Sharp on high-DPI screens, but capped so fill cost stays reasonable on phones.
   const dpr = Math.min(window.devicePixelRatio || 1, 3);
   const box = cv.getBoundingClientRect();
-  // Full-screen phone landscape makes the box wider than 4:3: keep the ring 4:3 and centred.
-  const wide = box.height > 0 && box.width / box.height > W / H + 0.01;
+  // Measured in 2D too, so the 3D overlay has its layout ready whenever that view takes over.
+  measureScreen(cv, document.querySelectorAll('.hh-full, .hh-dpad, .hh-face'));
   let pw: number;
   let ph: number;
-  if (wide) {
+  if (show3D) {
+    // The 3D view fills any shape; its overlay lays itself out from the measured box.
+    const d = Math.min(dpr, Math.sqrt(1.4e6 / Math.max(1, box.width * box.height)));
+    pw = Math.max(1, Math.round(box.width * d));
+    ph = Math.max(1, Math.round(box.height * d));
+  } else if (box.height > 0 && box.width / box.height > W / H + 0.01) {
+    // Full-screen phone landscape makes the box wider than 4:3: keep the ring 4:3 and centred.
     ph = Math.max(1, Math.min(960, Math.round(box.height * dpr)));
     pw = Math.round((box.width * ph) / box.height);
   } else {
@@ -94,7 +101,7 @@ function fit(): void {
   if (pw === cv.width && ph === cv.height && bg) return;
   cv.width = pw;
   cv.height = ph;
-  scale = ph / H;
+  scale = Math.min(pw / W, ph / H);
   ox = Math.round((pw - W * scale) / 2);
   bg = buildBackground(scale);
 }

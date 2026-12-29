@@ -1,44 +1,45 @@
 import * as THREE from 'three';
-import { H, W } from '../config';
-import { bigText, drawStar } from '../render/gfx';
-import { drawBanner, drawHUD, drawOverlays, drawPause } from '../render/hud';
+import { bigText } from '../render/gfx';
 import { particleAlpha, parts } from '../sim/fx';
 import { G, O, P } from '../sim/state';
+import { clamp } from '../util/math';
 import { logicalToWorld } from './layout';
+import { drawScoreboard } from './overlay-hud';
+import { drawEntrance } from './overlay-intro';
+import { HUD_H, layoutFor, screenBox } from './overlay-screen';
+import { drawBannerText, drawCounts, drawPaused, drawTitle } from './overlay-screens';
+import { hudShown } from './overlay-state';
 
 type Ctx = CanvasRenderingContext2D;
 const v = new THREE.Vector3();
+let last = 0;
 
 /**
- * The transparent 2D layer over the 3D scene: the game's own HUD, banners and hit words. `scale` and
- * `ox` place the 640x480 layout in the middle of the canvas, exactly as in the 2D view.
+ * The transparent 2D layer over the 3D scene: hit words, the attack warning, scoreboard and
+ * screens. Effects use the game's 640x480 units at `scale`; the HUD has its own units, laid out for
+ * whatever shape the canvas is (see overlay-screen.ts), so `_ox` is no longer needed.
  */
 export function drawOverlay(
   ctx: Ctx,
   cam: THREE.Camera,
   scale: number,
-  ox: number,
+  _ox: number,
   calm: boolean,
 ): void {
   const { width, height } = ctx.canvas;
-  const home = (): void => ctx.setTransform(scale, 0, 0, scale, ox, 0);
-  /** Draw in logical units at the spot on screen where a 2D-game position now is. */
+  const now = performance.now();
+  const dt = G.paused ? 0 : Math.min((now - last) / 1000, 0.1);
+  last = now;
+
+  const l = layoutFor(screenBox);
+  /** Backing pixels per HUD unit. */
+  const unit = width / l.w;
+  // Upright phones squeeze the 640-wide layout; hit words and warnings must not shrink with it.
+  const size = Math.max(scale, unit * 0.85);
+  /** Draw in game units at the spot on screen where a 2D-game position now is. */
   const pin = (x: number, y: number): void => {
     logicalToWorld(v, x, y).project(cam);
-    ctx.setTransform(scale, 0, 0, scale, ((v.x + 1) / 2) * width, ((1 - v.y) / 2) * height);
-  };
-  /** The HUD's panels stop at the 4:3 edges; carry them on across a wider screen. */
-  const sides = (style: string | CanvasGradient, y0: number, y1: number): void => {
-    if (ox <= 0) return;
-    ctx.fillStyle = style;
-    ctx.fillRect(-ox / scale, y0, ox / scale, y1 - y0);
-    ctx.fillRect(W, y0, ox / scale, y1 - y0);
-  };
-  const fade = (y0: number, y1: number, top: string, bottom: string): void => {
-    const g = ctx.createLinearGradient(0, y0, 0, y1);
-    g.addColorStop(0, top);
-    g.addColorStop(1, bottom);
-    sides(g, y0, y1);
+    ctx.setTransform(size, 0, 0, size, ((v.x + 1) / 2) * width, ((1 - v.y) / 2) * height);
   };
 
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -46,11 +47,11 @@ export function drawOverlay(
   const down = O.st === 'down';
 
   for (const p of parts) {
-    if (p.k === 's' && down) continue; // the 3D camera has moved away from where these fly
+    // Stars are 3D (see impact.ts), and hit words would float loose once the knockdown camera cuts.
+    if (p.k === 's' || (down && p.k === 't')) continue;
     pin(p.x, p.y);
     ctx.globalAlpha = particleAlpha(p);
-    if (p.k === 's') drawStar(ctx, 0, 0, p.size, p.color);
-    else if (p.k === 't') bigText(ctx, p.text ?? '', 0, 0, p.size, p.color);
+    if (p.k === 't') bigText(ctx, p.text ?? '', 0, 0, p.size, p.color);
     else {
       ctx.fillStyle = p.color;
       ctx.beginPath();
@@ -67,25 +68,28 @@ export function drawOverlay(
   }
 
   if (O.st === 'tele' && G.scene === 'fight') {
-    pin(O.atk === 'L' ? 130 : O.atk === 'R' ? 510 : 440, O.atk === 'S' ? 110 : 190);
+    logicalToWorld(v, O.atk === 'L' ? 130 : O.atk === 'R' ? 510 : 440, O.atk === 'S' ? 110 : 190);
+    v.project(cam);
+    // The warning is never allowed off the edge or under the scoreboard.
+    const r = 26 * size;
+    const x = clamp(((v.x + 1) / 2) * width, r, width - r);
+    const y = clamp(((1 - v.y) / 2) * height, HUD_H * unit + r, height - r);
+    ctx.setTransform(size, 0, 0, size, x, y);
     bigText(ctx, '!', 0, 0, 44, O.timer <= 0.22 ? '#7dff9b' : '#ffd23f');
   }
 
-  home();
-  if (G.scene === 'title') {
-    fade(0, 135, 'rgba(0,0,10,.82)', 'rgba(0,0,10,0)');
-    fade(355, H, 'rgba(0,0,10,0)', 'rgba(0,0,10,.88)');
-  } else {
-    if (G.playerDown && G.scene === 'fight') sides('rgba(10, 4, 24, 0.55)', 56, H);
-    sides('rgba(0,0,0,.68)', 0, 56);
-    drawHUD(ctx);
+  ctx.setTransform(unit, 0, 0, unit, 0, 0);
+  if (G.scene === 'title') drawTitle(ctx, l, calm);
+  else {
+    // Once the closing banner clears, the page's result card takes over from the scoreboard.
+    const over = (G.scene === 'win' || G.scene === 'lose') && !G.banner;
+    const shown = G.scene === 'intro' ? hudShown(G.introT) : over ? 0 : 1;
+    drawCounts(ctx, l, dt, calm);
+    drawScoreboard(ctx, l, dt, calm, shown);
+    if (G.scene === 'intro') drawEntrance(ctx, l, calm);
+    // The plates already say "round 1", and the referee's count takes the banner's place.
+    const said = (G.scene === 'intro' && !G.fightShown) || (down && O.count >= 1);
+    if (!said) drawBannerText(ctx, l, calm);
   }
-  // The referee's count takes the banner's place, or they would print on top of each other.
-  if (!(down && O.count >= 1)) drawBanner(ctx);
-  // The page's own victory card covers a win.
-  if (G.scene !== 'win') drawOverlays(ctx);
-  if (G.paused) {
-    sides('rgba(4,6,26,.72)', 0, H);
-    drawPause(ctx);
-  }
+  if (G.paused) drawPaused(ctx, l);
 }

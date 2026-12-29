@@ -26,8 +26,8 @@
   </head>
   <body>
     <header class="topbar">
-      <span class="brand">KNOCKOUT KING</span>
-      <div class="topbar-meta" id="circuit-summary">0/4 rivals beaten · 0/4 S ranks</div>
+      <h1 class="brand">KNOCKOUT <b>KING</b></h1>
+      <div class="topbar-meta" id="circuit-summary">0/4 rivals beaten · 0/4 S grades</div>
       <div class="topbar-actions">
         <button id="pause" class="btn" type="button">Pause</button>
         <button id="mute" class="btn" type="button">Sound: on</button>
@@ -53,64 +53,58 @@
               class="victory-overlay"
               role="dialog"
               aria-labelledby="victory-heading"
+              aria-describedby="victory-rival victory-grade-text"
+              tabindex="-1"
               hidden
             >
-              <div class="victory-card">
-                <svg class="trophy-svg" viewBox="0 0 96 96" aria-hidden="true">
-                  <defs>
-                    <linearGradient id="trophyGold" x1="0" y1="0" x2="1" y2="1">
-                      <stop offset="0%" stop-color="#fff4b8" />
-                      <stop offset="50%" stop-color="#ffd23f" />
-                      <stop offset="100%" stop-color="#c98a00" />
-                    </linearGradient>
-                  </defs>
-                  <path
-                    d="M20 22 H28 V38 C28 44 16 42 16 30 C16 24 20 22 20 22 Z M76 22 H68 V38 C68 44 80 42 80 30 C80 24 76 22 76 22 Z"
-                    fill="none"
-                    stroke="#ffd23f"
-                    stroke-width="5"
-                    stroke-linecap="round"
-                  />
-                  <path
-                    d="M26 16 H70 L66 46 C64 58 56 64 48 64 C40 64 32 58 30 46 Z"
-                    fill="url(#trophyGold)"
-                    stroke="#1a0a0a"
-                    stroke-width="3.5"
-                  />
-                  <rect
-                    x="42"
-                    y="63"
-                    width="12"
-                    height="13"
-                    fill="url(#trophyGold)"
-                    stroke="#1a0a0a"
-                    stroke-width="3"
-                  />
-                  <rect
-                    x="28"
-                    y="75"
+              <div class="victory-card result-card">
+                <div id="victory-grade" class="stamp" data-grade="S" aria-hidden="true">S</div>
+                <div class="result-head">
+                  <h2 id="victory-heading" class="victory-title">Victory</h2>
+                  <p id="victory-rival" class="victory-sub">GLASS GABBY defeated</p>
+                  <p class="result-note">
+                    <span id="victory-grade-text">Grade S</span>
+                    <span id="victory-record" class="ribbon" hidden>New record</span>
+                  </p>
+                </div>
+                <dl id="victory-stats" class="tally"></dl>
+                <p id="victory-tease" class="tease">
+                  <canvas
+                    id="victory-tease-face"
                     width="40"
-                    height="11"
-                    rx="3"
-                    fill="#3a2218"
-                    stroke="#1a0a0a"
-                    stroke-width="3"
-                  />
-                  <polygon
-                    points="48,25 51.5,33 60,33.8 53.5,39.5 55.5,48 48,43.5 40.5,48 42.5,39.5 36,33.8 44.5,33"
-                    fill="#ffffff"
-                  />
-                </svg>
-
-                <h2 id="victory-heading" class="victory-title">Victory</h2>
-                <p id="victory-rival" class="victory-sub">GLASS GABBY defeated</p>
-                <p id="victory-stats" class="victory-stats">Grade S · Score 12450 · Time 0:28.4</p>
-
+                    height="40"
+                    aria-hidden="true"
+                  ></canvas>
+                  <span id="victory-tease-text"></span>
+                </p>
                 <div class="victory-actions">
                   <button id="victory-next" class="btn btn-primary" type="button">
                     Next rival
                   </button>
                   <button id="victory-rematch" class="btn" type="button">Rematch</button>
+                </div>
+              </div>
+            </div>
+            <div
+              id="defeat-overlay"
+              class="victory-overlay"
+              role="dialog"
+              aria-labelledby="defeat-heading"
+              aria-describedby="defeat-rival defeat-tip"
+              tabindex="-1"
+              hidden
+            >
+              <div class="victory-card result-card lost">
+                <div class="stamp" data-grade="KO" aria-hidden="true">KO</div>
+                <div class="result-head">
+                  <h2 id="defeat-heading" class="victory-title">You lose</h2>
+                  <p id="defeat-rival" class="victory-sub"></p>
+                  <p id="defeat-tip" class="result-note"></p>
+                </div>
+                <dl id="defeat-stats" class="tally"></dl>
+                <div class="victory-actions">
+                  <button id="defeat-rematch" class="btn btn-primary" type="button">Rematch</button>
+                  <button id="defeat-circuit" class="btn" type="button">Pick a rival</button>
                 </div>
               </div>
             </div>
@@ -265,7 +259,7 @@
         <section class="panel circuit-panel" aria-label="Circuit">
           <div class="row circuit-head">
             <div>
-              <h2 class="circuit-title">Circuit</h2>
+              <h2 class="circuit-title">Fight card</h2>
               <p class="circuit-sub">Beat each rival to open the next</p>
             </div>
             <button id="next-rival" class="btn btn-primary" type="button">Fight</button>
@@ -294,7 +288,7 @@
             <div class="locker-head">
               <div class="locker-preview-wrap">
                 <div>
-                  <div class="locker-title">Wardrobe</div>
+                  <h2 class="locker-title">Wardrobe</h2>
                   <div class="locker-sub" id="cust-target-label">Editing the rival</div>
                 </div>
               </div>
@@ -334,6 +328,11 @@
 
           <div class="row cust">
             <label class="check"><input id="rm" type="checkbox" /> Reduce motion</label>
+            <fieldset class="seg">
+              <legend>View</legend>
+              <label><input type="radio" name="view" value="3d" /> 3D</label>
+              <label><input type="radio" name="view" value="2d" /> 2D</label>
+            </fieldset>
           </div>
           <ul class="help keys">
             <li><kbd>A</kbd><kbd class="sym">&larr;</kbd> Dodge left</li>

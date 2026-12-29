@@ -8,10 +8,11 @@
   --line-strong: rgb(238 240 245 / 0.16);
   --text: #eef0f5;
   --text-2: #a3a9b8;
-  --text-3: #7a8296;
+  --text-3: #8f97ab;
   --red: #d62839;
   --blue: #4ea8de;
   --gold: #ffd23f;
+  --lean: polygon(0 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
   --good: #4cc38a;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --pixel: 'Press Start 2P', 'Courier New', monospace;
@@ -25,7 +26,10 @@
 }
 body {
   margin: 0;
-  background: var(--bg);
+  /* Two corner lights over a dark hall: blue for you, red for the rival. */
+  background:
+    radial-gradient(60rem 30rem at 0% -8rem, rgb(78 168 222 / 0.14), transparent 70%),
+    radial-gradient(60rem 30rem at 100% -8rem, rgb(214 40 57 / 0.16), transparent 70%), var(--bg);
   color: var(--text);
   font: 400 14px/1.5 var(--sans);
   min-height: 100vh;
@@ -39,6 +43,15 @@ input {
   outline-offset: 2px;
 }
 
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* Top bar */
 .topbar {
   max-width: 1200px;
@@ -48,12 +61,19 @@ input {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 3px solid;
+  border-image: linear-gradient(90deg, var(--blue) 0 50%, var(--red) 50% 100%) 1;
 }
 .brand {
-  font: 400 16px/1 var(--pixel);
+  margin: 0;
+  font: 400 17px/1 var(--pixel);
   color: var(--text);
   white-space: nowrap;
+  transform: skewX(-8deg);
+}
+.brand b {
+  font-weight: 400;
+  color: var(--gold);
 }
 .topbar-meta {
   font-size: 12px;
@@ -128,7 +148,8 @@ canvas#gl {
   background: transparent;
 }
 
-/* Victory and challenge cards over the ring */
+/* Result and challenge cards over the ring. The overlay is a size container, so the card fits the
+   ring's own shape: low on an upright or 4:3 ring, at the side on a wide one. */
 .victory-overlay {
   position: absolute;
   inset: 8px;
@@ -137,32 +158,42 @@ canvas#gl {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 20px;
+  padding: 12px;
   z-index: 10;
+  container-type: size;
+  overflow: auto;
+  /* Focused by script when it opens; the buttons inside carry the visible focus ring. */
+  outline: none;
   animation: rise 360ms var(--ease);
 }
 .victory-overlay[hidden] {
   display: none;
 }
+/* In 3D the celebration goes on behind the card, so only the foot of the ring is dimmed. */
+[data-3d] :is(#victory-overlay, #defeat-overlay) {
+  align-items: flex-end;
+  background: linear-gradient(180deg, transparent 45%, rgb(7 8 13 / 0.6));
+}
 .victory-card {
   max-width: 400px;
   width: 100%;
-  padding: 24px;
-  background: var(--surface);
+  margin: auto;
+  padding: 20px;
+  background: rgb(17 20 28 / 0.95);
   border: 1px solid var(--line-strong);
-  border-radius: 16px;
+  border-top: 4px solid var(--gold);
+  border-radius: 4px 4px 12px 12px;
   text-align: center;
 }
-.trophy-svg {
-  display: block;
-  width: 72px;
-  height: 72px;
-  margin: 0 auto 12px;
+[data-3d] .result-card {
+  margin: 0;
 }
 .victory-title {
   margin: 0 0 8px;
-  font: 400 20px/1.3 var(--pixel);
-  color: var(--text);
+  font: 400 20px/1.2 var(--pixel);
+  color: var(--gold);
+  text-transform: uppercase;
+  transform: skewX(-8deg);
 }
 .victory-sub {
   margin: 0 0 4px;
@@ -170,20 +201,196 @@ canvas#gl {
   font-weight: 500;
   color: var(--text);
 }
-.victory-stats {
-  margin: 0 0 20px;
-  font-size: 14px;
-  color: var(--text-2);
-  font-variant-numeric: tabular-nums;
-}
-.victory-stats .earned {
-  color: var(--gold);
-}
 .victory-actions {
   display: flex;
   justify-content: center;
   gap: 8px;
   flex-wrap: wrap;
+}
+
+/* Result card: grade stamp and headline, a row of numbers, who is next, then the buttons. */
+.result-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px 16px;
+  align-items: center;
+  max-width: 460px;
+  padding: 16px;
+  text-align: left;
+}
+.result-card.lost {
+  border-top-color: var(--red);
+}
+.result-card.lost .victory-title {
+  color: #ff7a86;
+}
+.result-card > :is(.tally, .tease, .victory-actions) {
+  grid-column: 1 / -1;
+}
+.result-card .victory-actions .btn {
+  flex: 1 1 0;
+}
+.stamp {
+  --ink: var(--gold);
+  display: grid;
+  place-items: center;
+  width: 76px;
+  height: 76px;
+  padding-left: 4px;
+  border: 5px double var(--ink);
+  border-radius: 50%;
+  color: var(--ink);
+  font: 400 34px/1 var(--pixel);
+  transform: rotate(-12deg);
+  animation: stamp 420ms 160ms var(--ease) both;
+}
+.stamp[data-grade='A'] {
+  --ink: #6fe3a5;
+}
+.stamp[data-grade='B'] {
+  --ink: #7cc4ee;
+}
+.stamp[data-grade='C'] {
+  --ink: #c3c9d8;
+}
+.stamp[data-grade='KO'] {
+  --ink: #ff7a86;
+  font-size: 22px;
+}
+@keyframes stamp {
+  from {
+    opacity: 0;
+    transform: rotate(-24deg) scale(2.4);
+  }
+  to {
+    opacity: 1;
+    transform: rotate(-12deg);
+  }
+}
+.result-note {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  margin: 0;
+  color: var(--text-2);
+}
+.ribbon {
+  display: inline-block;
+  padding: 0 14px 0 8px;
+  background: var(--gold);
+  color: #14100a;
+  font-weight: 500;
+  clip-path: var(--lean);
+}
+.ribbon[hidden] {
+  display: none;
+}
+.tally {
+  display: grid;
+  grid-template-columns: repeat(4, auto);
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 0;
+  border-block: 1px solid var(--line-strong);
+}
+.tally dt {
+  font-size: 12px;
+  color: var(--text-2);
+}
+.tally dd {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+.tease {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  color: var(--text-2);
+}
+.tease[hidden] {
+  display: none;
+}
+.tease canvas {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 2px solid var(--red);
+}
+/* Wide ring (a phone on its side): the card stands on the right, the winner stays in view. */
+@container (min-aspect-ratio: 8 / 5) {
+  [data-3d] .result-card {
+    max-width: 380px;
+    margin-block: auto;
+    margin-left: auto;
+    margin-right: max(8px, env(safe-area-inset-right));
+  }
+  /* Clear of the exit icon in the corner. */
+  [data-full] [data-3d] .result-card {
+    margin-right: calc(56px + env(safe-area-inset-right));
+  }
+}
+/* 4:3 and roomy (desktop, tablet): a low strip across the foot of the ring, buttons on the right. */
+@container (min-width: 560px) and (max-aspect-ratio: 8 / 5) {
+  [data-3d] .result-card {
+    grid-template-columns: auto minmax(0, 1fr) 148px;
+    max-width: 640px;
+    gap: 8px 16px;
+    padding: 12px 16px;
+  }
+  [data-3d] .result-card > .tally {
+    grid-column: 1 / 3;
+    padding: 6px 0;
+    border-bottom: 0;
+  }
+  [data-3d] .result-card > .tease {
+    grid-column: 1 / 3;
+  }
+  [data-3d] .result-card > .victory-actions {
+    grid-area: 1 / 3 / span 2;
+    flex-direction: column;
+    flex-wrap: nowrap;
+  }
+  [data-3d] .result-card .victory-actions .btn {
+    flex: none;
+  }
+}
+/* A small ring (on the page, or a short phone): the essentials only. */
+@container (max-height: 330px) or ((max-height: 480px) and (max-width: 480px)) {
+  .result-card {
+    gap: 8px 12px;
+    padding: 10px 12px;
+  }
+  .result-card .tease {
+    display: none;
+  }
+  .stamp {
+    width: 56px;
+    height: 56px;
+    font-size: 24px;
+  }
+  .stamp[data-grade='KO'] {
+    font-size: 15px;
+  }
+  .victory-title {
+    font-size: 16px;
+    margin-bottom: 4px;
+  }
+  .victory-sub {
+    font-size: 14px;
+  }
+  .tally {
+    padding: 4px 0;
+  }
+  #challenge-face {
+    width: 64px;
+    height: 64px;
+    margin-bottom: 8px;
+  }
 }
 #challenge-face {
   display: block;
@@ -305,7 +512,7 @@ canvas#gl {
 }
 .sys {
   min-width: 84px;
-  height: 36px;
+  height: 44px;
   margin: 0;
   padding: 0 16px;
   border-radius: 8px;
@@ -439,12 +646,37 @@ canvas#gl {
     position: fixed;
     top: max(12px, env(safe-area-inset-top));
     bottom: auto;
+    z-index: 11; /* stays usable over a result card */
     right: max(12px, env(safe-area-inset-right));
   }
-  /* Portrait: the exit icon sits just under the screen so it never covers the HUD. */
   @media (orientation: portrait) {
+    /* 2D: the exit icon sits just under the 4:3 screen so it never covers the HUD. */
     .handheld[data-full] .hh-full {
       top: calc(env(safe-area-inset-top) + 75vw + 12px);
+    }
+    /* 3D: the ring takes all the room above the keys, and the icon sits just below the
+       entrance's name plate, which grows with the screen like the overlay's own units do (layoutFor in overlay-screen). */
+    .handheld[data-full]:has([data-3d]) {
+      grid-template-rows: minmax(0, 1fr) auto;
+      grid-template-areas:
+        'screen screen'
+        'dpad face';
+      gap: 8px 4px;
+      padding-bottom: max(24px, 6dvh, env(safe-area-inset-bottom));
+    }
+    .handheld[data-full] .cabinet-bezel[data-3d] {
+      min-height: 0;
+    }
+    .handheld[data-full] [data-3d] canvas#c {
+      height: 100%;
+      aspect-ratio: auto;
+    }
+    .handheld[data-full]:has([data-3d]) .hh-full {
+      top: calc(env(safe-area-inset-top) + clamp(88px, 96 / 390 * 100vw, 154px) + 10px);
+    }
+    /* A result card has replaced the scoreboard: move up, out of the card's way. */
+    .handheld[data-full]:has([data-3d] .victory-overlay:not([hidden])) .hh-full {
+      top: max(12px, env(safe-area-inset-top));
     }
   }
   :root:has(.handheld[data-full]) body {
@@ -504,16 +736,24 @@ canvas#gl {
   padding: 16px;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 16px;
+  border-top: 3px solid var(--line-strong);
+  border-radius: 4px 4px 14px 14px;
+}
+.circuit-panel {
+  border-top-color: var(--gold);
 }
 .circuit-head {
+  flex-wrap: nowrap;
   justify-content: space-between;
   margin-bottom: 12px;
 }
-.circuit-title {
+.circuit-title,
+.locker-title {
   margin: 0;
-  font-size: 16px;
-  font-weight: 500;
+  font: 400 14px/1.3 var(--pixel);
+  text-transform: uppercase;
+  transform: skewX(-8deg);
+  transform-origin: left;
 }
 .circuit-sub {
   margin: 4px 0 0;
@@ -530,76 +770,136 @@ canvas#gl {
   border-top: 1px solid var(--line);
 }
 
-/* Fighter cards: the selected rival carries the red corner. */
+/* Fight card: one bout poster per rival, lit in the colours of their venue. The selected rival
+   carries the red corner. */
 .fighter-card {
+  --venue: 122 130 150;
+  --venue-text: var(--text-2);
+  position: relative;
   display: grid;
-  grid-template-columns: 48px minmax(0, 1fr);
+  grid-template-columns: 56px minmax(0, 1fr) auto;
   align-items: center;
   gap: 12px;
   width: 100%;
-  min-height: 72px;
-  padding: 12px;
-  border-radius: 8px;
-  border: 1px solid var(--line);
-  background: var(--bg);
+  min-height: 92px;
+  padding: 10px 12px 10px 16px;
+  border-radius: 4px 12px 12px 4px;
+  border: 1px solid var(--line-strong);
+  background:
+    linear-gradient(
+      105deg,
+      transparent 58%,
+      rgb(var(--venue) / 0.34) 58.3%,
+      rgb(var(--venue) / 0.1)
+    ),
+    linear-gradient(90deg, rgb(var(--venue) / 0.16), transparent 60%), var(--bg);
   color: var(--text);
   text-align: left;
   cursor: pointer;
   transition:
-    background-color 150ms var(--ease),
-    border-color 150ms var(--ease);
+    border-color 150ms var(--ease),
+    transform 150ms var(--ease);
+}
+/* Corner Gym: canvas and sweat. Neon Club: magenta. Steel Hall: cold blue. Gold Arena: gold. */
+.fighter-card[data-venue='gabby'] {
+  --venue: 46 196 182;
+  --venue-text: #6fe0d4;
+}
+.fighter-card[data-venue='leo'] {
+  --venue: 178 74 255;
+  --venue-text: #d3a4ff;
+}
+.fighter-card[data-venue='ivan'] {
+  --venue: 120 150 190;
+  --venue-text: #b2c8e6;
+}
+.fighter-card[data-venue='champ'] {
+  --venue: 255 190 40;
+  --venue-text: #ffd76a;
 }
 .fighter-card:hover:not(:disabled) {
-  background: var(--raised);
+  border-color: rgb(var(--venue) / 0.8);
+  transform: translateX(3px);
 }
 .fighter-card.active {
-  background: var(--raised);
-  border-color: var(--line-strong);
-  box-shadow: inset 3px 0 0 var(--red);
+  border-color: rgb(var(--venue) / 0.75);
+  box-shadow: inset 6px 0 0 var(--red);
 }
 .fighter-card:disabled {
-  opacity: 0.5;
+  /* Darker, but every word stays readable. */
+  --venue: 122 130 150;
+  --venue-text: var(--text-2);
+  background: var(--bg-deep);
+  border-style: dashed;
+  color: var(--text-2);
   cursor: not-allowed;
 }
 .fighter-avatar {
-  width: 48px;
-  height: 48px;
+  width: 56px;
+  height: 56px;
   border-radius: 50%;
-  border: 1px solid var(--line-strong);
-  background: var(--bg-deep);
+  border: 2px solid rgb(var(--venue));
   display: block;
 }
 .fighter-info {
   display: flex;
   flex-direction: column;
-  gap: 2px;
   min-width: 0;
 }
-.fighter-top {
-  display: flex;
-  width: 100%;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 8px;
+.fighter-venue {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--venue-text);
 }
-.fighter-rank,
 .fighter-meta {
   font-size: 12px;
-  color: var(--text-3);
+  color: var(--text-2);
   font-variant-numeric: tabular-nums;
 }
 .fighter-grade {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  align-self: start;
   font-size: 12px;
-  color: var(--text-3);
-  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  color: var(--text);
+}
+.fighter-card:disabled .fighter-grade {
+  color: var(--text-2);
 }
 .fighter-grade.earned {
+  display: grid;
+  place-items: center;
+  align-self: center;
+  width: 40px;
+  height: 40px;
+  padding-left: 2px;
+  border: 3px double currentColor;
+  border-radius: 50%;
+  background: var(--bg-deep);
   color: var(--gold);
-  font-weight: 500;
+  font: 400 15px/1 var(--pixel);
+  transform: rotate(-12deg);
+}
+.fighter-grade[data-grade='A'] {
+  color: #6fe3a5;
+}
+.fighter-grade[data-grade='B'] {
+  color: #7cc4ee;
+}
+.fighter-grade[data-grade='C'] {
+  color: #c3c9d8;
+}
+.lock {
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
 }
 .fighter-name {
-  font-size: 16px;
+  font-size: 18px;
   font-weight: 500;
+  line-height: 1.3;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -607,6 +907,7 @@ canvas#gl {
 
 /* Wardrobe: the preview takes the corner of whoever is being edited. */
 .locker-box {
+  --corner: 214 40 57;
   margin-top: 16px;
   padding-top: 16px;
   border-top: 1px solid var(--line);
@@ -634,21 +935,20 @@ canvas#gl {
   aspect-ratio: 220 / 320;
   border-radius: 8px;
   border: 1px solid var(--line-strong);
-  background: var(--bg-deep);
-  box-shadow: inset 3px 0 0 var(--red);
+  /* A spotlight in the colour of the corner being edited. */
+  background:
+    radial-gradient(80% 12% at 50% 93%, rgb(var(--corner) / 0.55), transparent),
+    linear-gradient(180deg, rgb(var(--corner) / 0.32), transparent 75%), var(--bg-deep);
+  box-shadow: inset 4px 0 0 rgb(var(--corner));
   position: sticky;
   top: 8px;
 }
-.locker-box[data-target='player'] .locker-full {
-  box-shadow: inset 3px 0 0 var(--blue);
+.locker-box[data-target='player'] {
+  --corner: 78 168 222;
 }
 .locker-body .locker-grid {
   flex: 1 1 auto;
   min-width: 0;
-}
-.locker-title {
-  font-size: 16px;
-  font-weight: 500;
 }
 .locker-sub {
   font-size: 12px;
@@ -683,7 +983,7 @@ canvas#gl {
   color: var(--text-2);
 }
 input[type='text'] {
-  height: 36px;
+  height: 44px;
   padding: 0 12px;
   border-radius: 8px;
   border: 1px solid var(--line-strong);
@@ -692,13 +992,34 @@ input[type='text'] {
   font-weight: 500;
   width: 11em;
 }
-input[type='checkbox'] {
-  width: 16px;
-  height: 16px;
+input:is([type='checkbox'], [type='radio']) {
+  width: 18px;
+  height: 18px;
+  margin: 0;
   accent-color: var(--red);
 }
+.row .check {
+  min-height: 44px;
+}
+.seg {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 0 0 0 auto;
+  padding: 0;
+  border: 0;
+}
+.seg legend {
+  float: left;
+  padding: 0;
+  color: var(--text-2);
+}
+.seg label {
+  min-height: 44px;
+  color: var(--text);
+}
 .btn {
-  min-height: 36px;
+  min-height: 44px;
   padding: 0 12px;
   border-radius: 8px;
   border: 1px solid var(--line-strong);
@@ -726,6 +1047,9 @@ input[type='checkbox'] {
 .btn-primary:hover:not(:disabled) {
   background: #c0202f;
   border-color: #c0202f;
+}
+.btn[hidden] {
+  display: none;
 }
 .btn:disabled {
   opacity: 0.5;
@@ -782,8 +1106,8 @@ kbd {
   color: var(--text-2);
   background: none;
   border: 0;
-  padding: 0;
-  margin-left: 4px;
+  min-height: 44px;
+  padding: 0 4px;
   text-decoration: underline;
   text-underline-offset: 2px;
   cursor: pointer;
@@ -843,8 +1167,8 @@ kbd {
   .locker-full {
     width: 104px;
   }
-  .locker-body .locker-grid {
-    grid-template-columns: 1fr;
+  .locker-grid .btn {
+    padding-inline: 4px;
   }
 }
 
