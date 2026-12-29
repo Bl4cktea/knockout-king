@@ -2,6 +2,7 @@ import '@fontsource/press-start-2p/latin-400.css';
 import '@fontsource/space-grotesk/latin-400.css';
 import '@fontsource/space-grotesk/latin-500.css';
 import './style.css';
+import { updateAudio } from './audio';
 import { FEEDBACK_EMAIL, FONT, H, STEP, W } from './config';
 import { initInput, setPaused } from './input';
 import { render } from './render';
@@ -108,9 +109,10 @@ function frame(now: number): void {
   const dt = Math.min(raw, 0.1);
   last = now;
   const in3D = choose3D();
+  const rate = in3D && view && !G.paused ? view.rate(dt) : 1;
   if (!G.paused) {
     // Slow motion takes the same number of smaller steps, so it stays smooth.
-    const h = STEP * (in3D && view ? view.rate(dt) : 1);
+    const h = STEP * rate;
     acc += dt;
     let n = 0;
     while (acc >= STEP && n < 30) {
@@ -121,6 +123,19 @@ function frame(now: number): void {
     }
     if (n === 30) acc = 0;
   }
+  updateAudio(
+    {
+      scene: G.scene,
+      paused: G.paused,
+      rivalId: G.selectedFighter.id,
+      rivalDown: O.st === 'down',
+      playerDown: G.playerDown,
+      counter: P.counterWin > 0,
+      tension: 1 - Math.max(0, Math.min(P.hp / 100, O.hp / O.maxhp)),
+      rate,
+    },
+    dt,
+  );
   if (needFit) fit();
   if (in3D && view) {
     try {

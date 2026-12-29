@@ -13,6 +13,9 @@ import { poseOpponent, posePlayer } from './pose';
 import { Governor, QUALITY } from './quality';
 import type { Quality } from './quality';
 
+/** Vertical field of view, in degrees, on a 4:3 or wider screen. */
+const FOV = 45;
+
 const lookKey = (l: Look): string => JSON.stringify(l);
 
 /** A boxer that is rebuilt whenever the wardrobe changes what they look like. */
@@ -42,7 +45,7 @@ export class View3D {
   lost = false;
   readonly renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
-  private cam = new THREE.PerspectiveCamera(45, 4 / 3, 0.1, 80);
+  private cam = new THREE.PerspectiveCamera(FOV, 4 / 3, 0.1, 80);
   private director = new Director();
   private impact = new Impact();
   private governor: Governor;
@@ -103,6 +106,9 @@ export class View3D {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.quality.pixelRatio));
     this.renderer.setSize(w, h, false);
     this.cam.aspect = w / h;
+    // Taller than 4:3 (a phone held upright): widen the view so both boxers' reach still fits.
+    const tan = Math.tan((FOV * Math.PI) / 360) * Math.max(1, 4 / 3 / this.cam.aspect);
+    this.cam.fov = (Math.atan(tan) * 360) / Math.PI;
     this.cam.updateProjectionMatrix();
   }
 

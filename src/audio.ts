@@ -5,6 +5,31 @@ import { settings } from './settings';
 let AC: AudioContext | null = null;
 let noiseBuf: AudioBuffer | null = null;
 
+/** What the music and crowd need to know about the bout, refreshed every frame. */
+export interface AudioScene {
+  scene: 'title' | 'intro' | 'fight' | 'win' | 'lose';
+  paused: boolean;
+  rivalId: string;
+  /** The rival is on the canvas. */
+  rivalDown: boolean;
+  /** You are on the canvas. */
+  playerDown: boolean;
+  /** A perfect-dodge counter window is open. */
+  counter: boolean;
+  /** 0 (fresh) .. 1 (either boxer nearly out). */
+  tension: number;
+  /** Speed of the fight: below 1 in slow motion. */
+  rate: number;
+}
+
+/** The latest scene, for the music and crowd. */
+export const heard: { scene: AudioScene | null } = { scene: null };
+
+/** Called once per frame, before or after audio is unlocked. */
+export function updateAudio(scene: AudioScene, dt: number): void {
+  if (dt > 0) heard.scene = scene;
+}
+
 export function ac(): AudioContext | null {
   if (!AC) {
     try {
