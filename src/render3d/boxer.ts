@@ -10,16 +10,17 @@ import { buildFor } from './boxer-build';
 import type { Build } from './boxer-build';
 import { buildFaceKit, buildShades, buildTails, drawnPart } from './boxer-extras';
 import { buildScalp } from './boxer-hair';
-import { bake, cord, lump, paint } from './boxer-mesh';
+import { bake, cord, fuse, lump, paint, withDetail } from './boxer-mesh';
 import { Moods, Trail } from './boxer-motion';
+import { Rig } from './boxer-rig';
 import { buildHair, headGeometry, headWidth, onHead } from './head';
 import { HEAD_Y } from './layout';
 import { canvasTexture, disposeTree, glowSprite, part, toon } from './toon';
 
 interface Limb {
   sign: number;
-  upper: THREE.Mesh;
-  lower: THREE.Mesh;
+  upper: THREE.Object3D;
+  lower: THREE.Object3D;
 }
 interface Arm extends Limb {
   glove: THREE.Mesh;
@@ -27,9 +28,9 @@ interface Arm extends Limb {
   leather: THREE.MeshToonMaterial;
 }
 interface Leg extends Limb {
-  foot: THREE.Mesh;
+  foot: THREE.Object3D;
   /** This side's leg of the trunks, hanging loosely round the thigh. */
-  trunk: THREE.Mesh;
+  trunk: THREE.Object3D;
 }
 
 const HOT = new THREE.Color('#ffa51f');
@@ -37,6 +38,8 @@ const UP = new THREE.Vector3(0, 1, 0);
 const DOWN = new THREE.Vector3(0, -1, 0);
 const FORWARD = new THREE.Vector3(0, 0, 1);
 const ANKLE = 0.24;
+const FACE_W = 512;
+const FACE_H = 608;
 
 // Scratch values, so posing allocates nothing.
 const from = new THREE.Vector3();
@@ -50,7 +53,7 @@ const turn = new THREE.Quaternion();
 const guard = new THREE.Vector3();
 
 /** Stretch a length-1 piece between two points. */
-function span(m: THREE.Mesh, a: THREE.Vector3, b: THREE.Vector3, along: THREE.Vector3): void {
+function span(m: THREE.Object3D, a: THREE.Vector3, b: THREE.Vector3, along: THREE.Vector3): void {
   aim.copy(b).sub(a);
   m.position.copy(a);
   m.scale.y = aim.length();
@@ -71,8 +74,8 @@ function bend(a: THREE.Vector3, b: THREE.Vector3, least: number): void {
 }
 
 /**
- * A cartoon boxer built from simple shapes, wearing the game's own drawn face. Every piece that
- * moves as one is baked into a single mesh. Order when posing: `torso`, then `settle`, then `foot`
+ * A cartoon boxer built from simple shapes, wearing the game's own drawn face. The pieces hang on
+ * bare pivots and are drawn together by a Rig; only the gloves, which glow, are meshes of their own. Order when posing: `torso`, then `settle`, then `foot`
  * and `hand`, which take positions in the boxer's own space and make the limbs follow.
  */
 export class Boxer {
@@ -84,28 +87,40 @@ export class Boxer {
   readonly build: Build;
   readonly moods = new Moods();
   /** The title belt, on the Champ only. */
-  readonly belt: THREE.Mesh | null = null;
+  belt: THREE.Mesh | null = null;
   /** Where this boxer's punches are aimed, in world space. */
   readonly mark = new THREE.Vector3(0, HEAD_Y, 0);
   private arms: Arm[] = [];
   private legs: Leg[] = [];
-  private tails: THREE.Group | null = null;
-  private shades: THREE.Group | null = null;
-  private tex: THREE.CanvasTexture;
+  private tails: THREE.Object3D | null = null;
+  private shades: THREE.Object3D | null = null;
+  private rig = new Rig();
+  private tex!: THREE.CanvasTexture;
   private lastKey = '';
   /** Body, and head: apart so a hit can flash the head alone. */
-  private skins: readonly [THREE.MeshToonMaterial, THREE.MeshToonMaterial];
-  private faceMat: THREE.MeshToonMaterial;
+  private skins!: readonly [THREE.MeshToonMaterial, THREE.MeshToonMaterial];
+  private faceMat!: THREE.MeshToonMaterial;
   private hem = 0;
   private swing = { x: new Trail(130, 11, 0.5), hem: new Trail(220, 13, 0.3) };
 
-  /** `build` is a fighter id, or 'player'. It sets the body; the look sets face, hair and kit. */
+  /**
+   * `build` is a fighter id, or 'player'. It sets the body; the look sets face, hair and kit.
+   * `detail` scales how finely it is modelled and `faceSize` how sharply its face is drawn, 1
+   * being for close-ups.
+   */
   constructor(
     private look: Look,
     build?: string,
+    detail = 1,
+    private faceSize = 1,
   ) {
+    this.build = buildFor(build);
+    withDetail(detail, () => this.make(look, build));
+  }
+
+  private make(look: Look, build?: string): void {
     const f = look.face;
-    const b = (this.build = buildFor(build));
+    const { build: b, rig } = this;
     const tone = bodyTone(f.skin);
     const mat = toon('#ffffff', { vertexColors: true });
     const headMat = toon('#ffffff', { vertexColors: true });
@@ -113,30 +128,39 @@ export class Boxer {
     const { root, torso, head } = this;
     root.add(torso, head);
     torso.position.y = b.hip;
-    bake(body.buildTorso(b, look, tone), mat, torso);
+    rig.add(body.buildTorso(b, look, tone), mat, torso);
     if (build === 'champ') {
-      this.belt = bake(body.buildBelt(b), mat, torso);
+      // Paint of its own: the rig's paint only works on pieces that the rig moves.
+      this.belt = bake(body.buildBelt(b), toon('#ffffff', { vertexColors: true }), torso);
       this.belt.visible = false;
     }
 
     // Left and right legs are mirror images only in their trunks, so the rest is shared.
+    const piece = (tree: THREE.Object3D): THREE.Object3D => {
+      const bone = rig.bone(root);
+      rig.add(tree, mat, bone);
+      return bone;
+    };
     for (const sign of [-1, 1]) {
       this.legs.push({
         sign,
-        upper: bake(body.buildThigh(b, tone), mat, root),
-        lower: bake(body.buildShin(b, look, tone), mat, root),
-        foot: bake(body.buildFoot(b, look), mat, root),
-        trunk: bake(body.buildTrunkLeg(b, look, sign), mat, root),
+        upper: piece(body.buildThigh(b, tone)),
+        lower: piece(body.buildShin(b, look, tone)),
+        foot: piece(body.buildFoot(b, look)),
+        trunk: piece(body.buildTrunkLeg(b, look, sign)),
       });
       const leather = toon('#ffffff', { vertexColors: true });
-      const glove = bake(body.buildGlove(look, sign), leather, root);
+      const fist = body.buildGlove(look, sign);
+      const glove = bake(fist, leather, root, false);
+      const line = fuse(fist).hull;
+      if (line) rig.outline(line, glove);
       const glow = glowSprite('#ffc93d');
       glow.scale.setScalar(2.6);
       glove.add(glow);
       this.arms.push({
         sign,
-        upper: bake(body.buildUpperArm(b, tone), mat, root),
-        lower: bake(body.buildForearm(b, tone), mat, root),
+        upper: piece(body.buildUpperArm(b, tone)),
+        lower: piece(body.buildForearm(b, tone)),
         glove,
         glow,
         leather,
@@ -151,9 +175,9 @@ export class Boxer {
     const all = skull.getIndex()?.array ?? [];
     const cut = skull.groups[0]?.count ?? 0;
     face.setIndex([...all].slice(0, cut));
-    this.tex = canvasTexture(512, 608);
+    this.tex = canvasTexture(FACE_W * this.faceSize, FACE_H * this.faceSize);
     this.faceMat = toon('#ffffff', { map: this.tex });
-    part(face, this.faceMat, head, 0, 0, 0, false);
+    part(face, this.faceMat, head, 0, 0, 0, false).castShadow = false;
 
     const kit = new THREE.Group();
     const back = skull.clone();
@@ -179,10 +203,23 @@ export class Boxer {
     buildScalp(kit, f.hair, hair, f.head);
     kit.add(buildHair(f.hair, hair, f.head));
     buildFaceKit(kit, f, tone.base, hair);
-    bake(kit, headMat, head, [this.hull(skull)]);
+    rig.add(kit, headMat, head);
+    rig.outline(this.hull(skull), head);
     if (f.extras & EXTRA.headband) this.tails = this.hang(buildTails(f), headMat);
     if (f.extras & EXTRA.shades) this.shades = this.hang(buildShades(f), headMat);
+    rig.build(root);
+    this.layer(-1);
     this.stand();
+  }
+
+  /**
+   * Painting order. Boxers go before the hall, nearest first, so that nothing is painted where
+   * something else will cover it.
+   */
+  layer(order: number): void {
+    this.root.traverse((o) => {
+      if (o instanceof THREE.Group) o.renderOrder = order;
+    });
   }
 
   /** The whole head's outline, without the extras an outline has no use for. */
@@ -194,21 +231,23 @@ export class Boxer {
   }
 
   /** A baked piece on the head that keeps a pivot of its own. */
-  private hang(g: THREE.Group, mat: THREE.Material): THREE.Group {
-    const pivot = new THREE.Group();
+  private hang(g: THREE.Group, mat: THREE.Material): THREE.Object3D {
+    const pivot = this.rig.bone(this.head);
     pivot.position.copy(g.position);
     g.position.set(0, 0, 0);
-    bake(g, mat, pivot);
-    this.head.add(pivot);
+    this.rig.add(g, mat, pivot);
     return pivot;
   }
 
-  /** Redraw the face with the game's own code: expressions, blinking and bruises included. */
-  face(expr: Expr, t: number, damage: number, flash: number): void {
+  /**
+   * Redraw the face with the game's own code: expressions, blinking and bruises included. A change
+   * shows at once; movement within an expression is redrawn `rate` times a second.
+   */
+  face(expr: Expr, t: number, damage: number, flash: number, rate = 15): void {
     // Glasses get knocked crooked by a punch and slide off the eyes for a knockout.
     this.shades?.rotation.set(0, 0, expr === 'hit' ? 0.16 : expr === 'ko' ? -0.3 : 0);
     this.shades?.position.set(0, expr === 'ko' ? -0.2 : 0, expr === 'ko' ? 0.05 : 0);
-    const key = `${expr}|${Math.floor(t * 20)}|${damage.toFixed(2)}|${flash.toFixed(1)}`;
+    const key = `${expr}|${Math.floor(t * rate)}|${damage.toFixed(2)}|${flash.toFixed(1)}`;
     if (key === this.lastKey) return;
     this.lastKey = key;
     this.skins[1].emissive.setScalar(flash * 0.6);
@@ -217,8 +256,9 @@ export class Boxer {
     const f = this.look.face;
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.fillStyle = bodyTone(f.skin).base;
-    c.fillRect(0, 0, 512, 608);
-    c.setTransform(3.2, 0, 0, 3.2, 256, 304);
+    const k = this.faceSize;
+    c.fillRect(0, 0, FACE_W * k, FACE_H * k);
+    c.setTransform(3.2 * k, 0, 0, 3.2 * k, (FACE_W / 2) * k, (FACE_H / 2) * k);
     drawFace(c, drawnPart(f), { expr, t, damage, flash });
     this.tex.needsUpdate = true;
   }

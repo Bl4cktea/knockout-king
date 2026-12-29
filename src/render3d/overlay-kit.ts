@@ -113,6 +113,41 @@ export function wrap(ctx: Ctx, s: string, size: number, max: number): string[] {
   return lines;
 }
 
+interface Shot {
+  canvas: HTMLCanvasElement;
+  key: string;
+}
+/** The last drawn picture of each face. Only two are ever on screen together. */
+const shots = new WeakMap<FaceConfig, Shot>();
+/** How often a portrait is redrawn, per second. At this size nothing finer can be seen. */
+const PORTRAIT_RATE = 12;
+
+/** The face of a portrait on its coloured disc, `d` pixels across, redrawn only when it changes. */
+function mugshot(face: FaceConfig, expr: Expr, d: number, damage: number): HTMLCanvasElement {
+  let shot = shots.get(face);
+  if (!shot) shots.set(face, (shot = { canvas: document.createElement('canvas'), key: '' }));
+  const key = `${expr}|${d}|${Math.floor(G.time * PORTRAIT_RATE)}|${damage.toFixed(2)}`;
+  const { canvas } = shot;
+  if (shot.key === key) return canvas;
+  shot.key = key;
+  if (canvas.width !== d) canvas.width = canvas.height = d;
+  const c = canvas.getContext('2d');
+  if (!c) return canvas;
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.clearRect(0, 0, d, d);
+  c.save();
+  c.beginPath();
+  c.arc(d / 2, d / 2, d / 2, 0, TAU);
+  c.fillStyle = bodyTone(face.skin).dark;
+  c.fill();
+  c.clip();
+  const s = d / 120;
+  c.setTransform(s, 0, 0, s, d / 2, d / 2 - 8 * s);
+  drawFace(c, face, { expr, t: G.time, damage });
+  c.restore();
+  return canvas;
+}
+
 export function portrait(
   ctx: Ctx,
   face: FaceConfig,
@@ -128,16 +163,8 @@ export function portrait(
     ctx.beginPath();
     ctx.arc(x, y, r, 0, TAU);
   };
-  ctx.save();
-  circle();
-  ctx.fillStyle = bodyTone(face.skin).dark;
-  ctx.fill();
-  ctx.clip();
-  const s = r / 60;
-  ctx.translate(x, y - 8 * s);
-  ctx.scale(s, s);
-  drawFace(ctx, face, { expr, t: G.time, damage });
-  ctx.restore();
+  const px = Math.max(8, Math.round(2 * r * ctx.getTransform().a));
+  ctx.drawImage(mugshot(face, expr, px, damage), x - r, y - r, r * 2, r * 2);
   circle();
   if (hurt > 0) {
     ctx.fillStyle = `rgba(255,40,40,${Math.min(0.5, hurt)})`;

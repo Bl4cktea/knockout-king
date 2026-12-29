@@ -79,6 +79,16 @@ function poster(
   c.restore();
 }
 
+/** Like roundRect, which older phones don't have. */
+function roundBox(c: Ctx, x: number, y: number, w: number, h: number, r: number): void {
+  c.moveTo(x + r, y);
+  c.arcTo(x + w, y, x + w, y + h, r);
+  c.arcTo(x + w, y + h, x, y + h, r);
+  c.arcTo(x, y + h, x, y, r);
+  c.arcTo(x, y, x + w, y, r);
+  c.closePath();
+}
+
 function gymMat(c: Ctx, s: number): void {
   matBase(c, s, { mat: '#376d4e', line: '#e8dfc0', badge: '#2f5f43', radius: 235 });
   // tape patches and scuffs
@@ -101,8 +111,8 @@ function gymMat(c: Ctx, s: number): void {
   c.rotate(-0.18);
   c.fillStyle = '#e8dfc0';
   c.beginPath();
-  c.roundRect(-95, -150, 200, 215, 90);
-  c.roundRect(-150, -60, 100, 105, 48);
+  roundBox(c, -95, -150, 200, 215, 90);
+  roundBox(c, -150, -60, 100, 105, 48);
   c.fill();
   c.fillRect(-70, 80, 150, 62);
   c.strokeStyle = '#2f5f43';
@@ -175,7 +185,7 @@ function furniture(root: THREE.Group): (t: number, hype: number, move: number) =
       .bar('#8a8f94', 0.04, [0, 0, 0], [0, -4.4, 0])
       .bar('#8a8f94', 0.03, [0, -4.2, 0], [-0.5, -5, 0])
       .bar('#8a8f94', 0.03, [0, -4.2, 0], [0.5, -5, 0])
-      .add(new THREE.CapsuleGeometry(0.68, 2.3, 5, 16), color, [0, -6.6, 0])
+      .add(new THREE.CapsuleGeometry(0.68, 2.3, 4, 14), color, [0, -6.6, 0])
       .can('#a89c80', 0.7, 0.7, 0.45, [0, -6.7, 0])
       .can('#1f1a18', 0.7, 0.7, 0.1, [0, -5.6, 0])
       .build(pivot);

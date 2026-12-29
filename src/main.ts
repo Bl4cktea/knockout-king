@@ -51,8 +51,9 @@ let view: View3D | null = null;
 let show3D = false;
 if (forced !== '2d') {
   import('./render3d')
-    .then(({ create3D }) => {
-      view = create3D(glCanvas);
+    .then(({ create3D }) => create3D(glCanvas))
+    .then((v) => {
+      view = v;
       needFit = true;
     })
     .catch((e: unknown) => console.warn('3D view unavailable, staying in 2D', e));
@@ -71,6 +72,7 @@ function choose3D(): boolean {
   const want = !!view && !view.lost && (show3D || !busy);
   if (want !== show3D) {
     show3D = want;
+    needFit = true;
     cv.parentElement?.toggleAttribute('data-3d', want);
   }
   return want;
@@ -87,7 +89,10 @@ function fit(): void {
   let ph: number;
   if (show3D) {
     // The 3D view fills any shape; its overlay lays itself out from the measured box.
-    const d = Math.min(dpr, Math.sqrt(1.4e6 / Math.max(1, box.width * box.height)));
+    const d = Math.min(
+      dpr,
+      Math.sqrt((view?.hudPixels ?? 1.4e6) / Math.max(1, box.width * box.height)),
+    );
     pw = Math.max(1, Math.round(box.width * d));
     ph = Math.max(1, Math.round(box.height * d));
   } else if (box.height > 0 && box.width / box.height > W / H + 0.01) {
@@ -99,12 +104,12 @@ function fit(): void {
     ph = Math.round((pw * H) / W);
   }
   view?.resize(box.width, box.height);
-  if (pw === cv.width && ph === cv.height && bg) return;
+  if (pw === cv.width && ph === cv.height && (bg || show3D)) return;
   cv.width = pw;
   cv.height = ph;
   scale = Math.min(pw / W, ph / H);
   ox = Math.round((pw - W * scale) / 2);
-  bg = buildBackground(scale);
+  bg = show3D ? null : buildBackground(scale); // the 3D view has no use for it
 }
 new ResizeObserver(() => (needFit = true)).observe(cv);
 addEventListener('resize', () => (needFit = true));
@@ -145,7 +150,7 @@ function frame(now: number): void {
     },
     dt,
   );
-  if (needFit) fit();
+  if (needFit || view?.refit) fit();
   if (in3D && view) {
     try {
       view.render(ctx as CanvasRenderingContext2D, raw, now / 1000, scale, ox);

@@ -161,4 +161,5 @@ const BUILDS: Record<string, Build> = {
 };
 
 /** The body for a fighter id. Shared challengers and unknown ids get an all-round boxer. */
-export const buildFor = (id = ''): Build => (Object.hasOwn(BUILDS, id) ? BUILDS[id] : base) ?? base;
+export const buildFor = (id = ''): Build =>
+  (Object.prototype.hasOwnProperty.call(BUILDS, id) ? BUILDS[id] : base) ?? base;

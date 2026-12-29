@@ -29,6 +29,7 @@ export function buildRing(root: THREE.Object3D, style: RingStyle) {
   mat.rotation.x = -Math.PI / 2;
   mat.position.z = CZ;
   mat.receiveShadow = true;
+  mat.renderOrder = -1; // before the box it lies on
   root.add(mat);
 
   const front = new THREE.Group();
@@ -50,7 +51,7 @@ export function buildRing(root: THREE.Object3D, style: RingStyle) {
       const kit = sz > 0 ? near : base;
       kit.can(style.post, 0.17, 0.17, 3.3, [x, 1.6, z]).ball(style.knob, 0.24, [x, 3.3, z]);
       style.ropes.forEach((c, i) =>
-        kit.add(new THREE.CapsuleGeometry(0.22, 0.2, 4, 12), c, [
+        kit.add(new THREE.CapsuleGeometry(0.22, 0.2, 3, 9), c, [
           x - sx * 0.2,
           ROPE_Y[i] as number,
           z - sz * 0.2,
@@ -90,7 +91,7 @@ export function buildRing(root: THREE.Object3D, style: RingStyle) {
     const y = ROPE_Y[i] as number;
     // several segments along the length, so there is something to bend
     const rope = (): THREE.BufferGeometry =>
-      new THREE.CylinderGeometry(0.075, 0.075, R * 2, 8, 12, true);
+      new THREE.CylinderGeometry(0.075, 0.075, R * 2, 6, 8, true);
     far.add(rope(), c, [0, y, CZ - R], [0, 0, turn]);
     for (const s of [-1, 1]) far.add(rope(), c, [s * R, y, CZ], [turn, 0, 0]);
     close.add(rope(), c, [0, y, CZ + R], [0, 0, turn]);

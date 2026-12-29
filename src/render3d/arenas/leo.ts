@@ -183,7 +183,7 @@ function speakers(root: THREE.Group): void {
       for (const y of [1.3, 3.5]) {
         kit.can('#0d0a18', 0.95, 0.95, 0.1, [x, FLOOR + y, z + f * 0.92], [Math.PI / 2, 0, 0]);
         kit.ball('#3a315c', 0.36, [x, FLOOR + y, z + f * 0.95], [1, 1, 0.5]);
-        rims.add(new THREE.TorusGeometry(0.95, 0.05, 6, 24), s * f < 0 ? '#b3207a' : '#1b93b0', [
+        rims.add(new THREE.TorusGeometry(0.95, 0.05, 4, 18), s * f < 0 ? '#b3207a' : '#1b93b0', [
           x,
           FLOOR + y,
           z + f * 0.98,

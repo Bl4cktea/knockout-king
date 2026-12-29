@@ -3,7 +3,7 @@ import type { BodyTone } from '../face/palette';
 import type { Look } from '../fighters/types';
 import { shade } from '../util/color';
 import type { Build } from './boxer-build';
-import { cord, loft, lump, paint, section } from './boxer-mesh';
+import { cord, loft, lump, paint, section, seg } from './boxer-mesh';
 import type { Row } from './boxer-mesh';
 import { HEAD_Y } from './layout';
 import { part } from './toon';
@@ -213,7 +213,7 @@ export function buildShin(b: Build, look: Look, tone: BodyTone): THREE.Group {
 export function buildFoot(b: Build, look: Look): THREE.Group {
   const g = new THREE.Group();
   const k = b.calf / 0.22;
-  const top = new THREE.SphereGeometry(1, 20, 14, 0, Math.PI * 2, 0, Math.PI / 2);
+  const top = new THREE.SphereGeometry(1, seg(20, 8), seg(14, 4), 0, Math.PI * 2, 0, Math.PI / 2);
   part(top.scale(0.23 * k, 0.24, 0.4), paint(look.trunks), g, 0, -0.13, 0.14);
   part(top.clone().scale(0.7, 0.66, 0.5), paint(WHITE), g, 0, -0.12, 0.36, false);
   const sole: Row[] = [
@@ -333,7 +333,7 @@ export function buildGlove(look: Look, sign: number): THREE.Group {
     [-0.34, 0.18, 0.18],
   ];
   part(loft(cuff, 20, 1), paint(WHITE), g).rotation.x = Math.PI / 2;
-  const trim = new THREE.TorusGeometry(0.275, 0.03, 8, 22);
+  const trim = new THREE.TorusGeometry(0.275, 0.03, seg(8, 4), seg(22, 10));
   part(trim, paint(dark), g, 0, 0, -0.58, false);
   for (let i = 0; i < 3; i++)
     for (const k of [-1, 1])

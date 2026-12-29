@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { at } from '../util/math';
+import { seg } from './boxer-mesh';
 
 export { buildHair } from './boxer-hair';
 
@@ -19,24 +20,19 @@ const bezier = (a: number, b: number, c: number, d: number, t: number): number =
   return u * u * u * a + 3 * u * u * t * b + 3 * u * t * t * c + t * t * t * d;
 };
 
-const SEG = 40;
+/** Corners round the head at the current detail: a multiple of four, so the face ends at the ears. */
+const round = (): number => seg(10, 5) * 4;
 const NAPE_Y = 22;
 
 /** The outline from crown to chin, in head space (100 = 1 world unit, y down). */
-function outline(shape: number): { hw: number; y: number }[] {
+function outline(shape: number, n = 14): { hw: number; y: number }[] {
   const [t, m, w, j, c] = at(SHAPES, shape);
   const rows: { hw: number; y: number }[] = [];
-  for (let i = 0; i <= 14; i++)
-    rows.push({ hw: bezier(0, t, m, w, i / 14), y: bezier(-91, -91, -35, 12, i / 14) });
-  for (let i = 1; i <= 14; i++)
-    rows.push({ hw: bezier(w, j, c, 0, i / 14), y: bezier(12, 62, 91, 91, i / 14) });
+  for (let i = 0; i <= n; i++)
+    rows.push({ hw: bezier(0, t, m, w, i / n), y: bezier(-91, -91, -35, 12, i / n) });
+  for (let i = 1; i <= n; i++)
+    rows.push({ hw: bezier(w, j, c, 0, i / n), y: bezier(12, 62, 91, 91, i / n) });
   return rows;
-}
-
-/** Half the head's width, in world units, at a height above its centre. */
-export function widthAt(shape: number, height: number): number {
-  const row = outline(shape).find((r) => r.y >= -height * 100);
-  return (row?.hw ?? 0) / 100;
 }
 
 /**
@@ -44,7 +40,8 @@ export function widthAt(shape: number, height: number): number {
  * drawn face as a flat projection, then the hair at the back, then the skin of the nape.
  */
 export function headGeometry(shape: number): THREE.BufferGeometry {
-  const rows = outline(shape);
+  const SEG = round();
+  const rows = outline(shape, seg(14, 8));
   const pos: number[] = [];
   const uv: number[] = [];
   const front: number[] = [];
@@ -126,15 +123,19 @@ export function shell(
   bottom: (a: number) => number,
   top?: (a: number) => number,
 ): THREE.BufferGeometry {
-  const N = 48;
+  // Finely modelled heads get a finer cap; coarse ones share its corners, so skin can't poke out.
+  const N = round() === 40 ? 48 : round();
   const ring = (k: number, o: number): THREE.Vector3[] =>
     Array.from({ length: N }, (_, s) => {
       const a = (s / N) * Math.PI * 2;
       const [y0, y1] = [top ? Math.min(top(a), bottom(a)) : -91, bottom(a)];
       return onHead(shape, a, y0 + (y1 - y0) * k, o);
     });
-  const steps = top ? 3 : 9;
-  const rows = Array.from({ length: steps + 1 }, (_, i) => ring(i / steps, off));
+  const steps = top ? 3 : seg(9, 7);
+  // A cap starts at the crown, where the head curves most: more rows there, or skin pokes through.
+  const rows = Array.from({ length: steps + 1 }, (_, i) =>
+    ring(top ? i / steps : (i / steps) ** 1.6, off),
+  );
   // Tuck the edges into the skin, so the layer has a visible thickness.
   if (top) rows.unshift(ring(0, -0.02));
   rows.push(ring(1, -0.02));
@@ -151,7 +152,7 @@ export function patch(
   off: number,
   square = 2,
 ): THREE.BufferGeometry {
-  const N = 28;
+  const N = seg(28, 14);
   const rows = [0.02, 0.5, 0.9, 1, 1.02].map((r, i) =>
     Array.from({ length: N }, (_, s) => {
       const a = (s / N) * Math.PI * 2;

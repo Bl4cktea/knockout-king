@@ -3,7 +3,7 @@ import { RING_Z as CZ } from '../layout';
 import { mulberry32 } from '../../util/math';
 import { canvasTexture, toon } from '../toon';
 import type { Beam } from './effects';
-import { FLOOR, Kit, picture } from './kit';
+import { BEHIND, FLOOR, Kit, picture } from './kit';
 
 export interface BowlStyle {
   rows: number;
@@ -25,6 +25,7 @@ export interface BowlStyle {
 export function buildBowl(root: THREE.Object3D, o: BowlStyle): void {
   const at = (mesh: THREE.Mesh, y = FLOOR): THREE.Mesh => {
     mesh.position.set(0, y, CZ);
+    mesh.renderOrder = BEHIND;
     root.add(mesh);
     return mesh;
   };

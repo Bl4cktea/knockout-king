@@ -5,6 +5,9 @@ import { canvasTexture, part, toon } from '../toon';
 /** Height of the hall floor. The ring mat is at 0. */
 export const FLOOR = -1.5;
 
+/** Painting order of walls and floors: last, so nothing is painted that something else covers. */
+export const BEHIND = 2;
+
 type Turn = readonly [number, number, number];
 type XYZ = readonly [number, number, number];
 
@@ -50,7 +53,13 @@ export class Kit {
   }
 
   ball(color: THREE.ColorRepresentation, r: number, at: XYZ, size?: XYZ): this {
-    return this.add(new THREE.SphereGeometry(r, 14, 10), color, at, undefined, size);
+    return this.add(
+      new THREE.SphereGeometry(r, r > 0.4 ? 14 : 10, r > 0.4 ? 10 : 7),
+      color,
+      at,
+      undefined,
+      size,
+    );
   }
 
   /** Upright cylinder; `top` and `bottom` are its radii. */
@@ -62,15 +71,27 @@ export class Kit {
     at: XYZ,
     turn?: Turn,
   ): this {
-    return this.add(new THREE.CylinderGeometry(top, bottom, h, 14), color, at, turn);
+    return this.add(
+      new THREE.CylinderGeometry(top, bottom, h, Math.max(top, bottom) > 0.4 ? 14 : 10),
+      color,
+      at,
+      turn,
+    );
   }
 
   /** Straight bar between two points. */
-  bar(color: THREE.ColorRepresentation, r: number, from: XYZ, to: XYZ, sides = 6): this {
+  bar(
+    color: THREE.ColorRepresentation,
+    r: number,
+    from: XYZ,
+    to: XYZ,
+    sides = 6,
+    open = false,
+  ): this {
     const a = new THREE.Vector3(...from);
     const d = new THREE.Vector3(...to).sub(a);
     const len = d.length();
-    const geo = new THREE.CylinderGeometry(r, r, len, sides);
+    const geo = new THREE.CylinderGeometry(r, r, len, sides, 1, open);
     this.q.setFromUnitVectors(UP, d.normalize());
     this.m.compose(a.addScaledVector(d, len / 2), this.q, new THREE.Vector3(1, 1, 1));
     return this.push(geo.applyMatrix4(this.m), color);
@@ -82,7 +103,7 @@ export class Kit {
     for (let i = 0; i < (closed ? n : n - 1); i++) {
       const a = points[i] as XYZ;
       const b = points[(i + 1) % n] as XYZ;
-      this.bar(color, r, a, b).add(new THREE.SphereGeometry(r, 6, 4), color, a);
+      this.bar(color, r, a, b, 5, true).add(new THREE.SphereGeometry(r, 5, 3), color, a);
     }
     return this;
   }
@@ -163,6 +184,7 @@ export function buildRoom(root: THREE.Object3D, r: Room): void {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
     m.position.set(...at);
     m.rotation.set(...turn);
+    m.renderOrder = BEHIND;
     root.add(m);
   };
   const y = FLOOR + height / 2;
@@ -191,6 +213,9 @@ export interface Lights {
   rims: [color: string, power: number, x: number, y: number, z: number][];
 }
 
+/** Every venue has this many rim lights, so all of them can share the same compiled shaders. */
+const RIMS = 2;
+
 export function buildLights(root: THREE.Object3D, l: Lights, shadow: number): void {
   root.add(new THREE.HemisphereLight(l.sky, l.ground, l.fill));
   const key = new THREE.DirectionalLight(l.key, l.power);
@@ -201,7 +226,9 @@ export function buildLights(root: THREE.Object3D, l: Lights, shadow: number): vo
   Object.assign(key.shadow.camera, { left: -6, right: 6, top: 7, bottom: -6, far: 25 });
   key.shadow.camera.updateProjectionMatrix();
   root.add(key, key.target);
-  for (const [color, power, x, y, z] of l.rims) {
+  const none: Lights['rims'][number] = ['#000000', 0, 0, 1, 0];
+  for (let i = 0; i < RIMS; i++) {
+    const [color, power, x, y, z] = l.rims[i] ?? none;
     const rim = new THREE.DirectionalLight(color, power);
     rim.position.set(x, y, z);
     root.add(rim);

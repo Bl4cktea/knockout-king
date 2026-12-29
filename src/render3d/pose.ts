@@ -23,7 +23,7 @@ const LUNGE = [
 ] as const;
 
 /** Pose the rival from the simulation's own head and glove positions, so tells read the same. */
-export function poseOpponent(b: Boxer): void {
+export function poseOpponent(b: Boxer, faceRate?: number): void {
   const t = G.time;
   const calm = isReducedMotion();
   const { build: k, moods: m } = b;
@@ -143,7 +143,7 @@ export function poseOpponent(b: Boxer): void {
   if (b.belt) b.belt.visible = G.scene === 'title' || G.scene === 'intro';
   const headX = b.root.position.x + b.head.position.x;
   b.dangle(headX + b.head.rotation.y * 0.3, b.head.position.y, calm ? 0 : m.dt);
-  b.face(oppExpr(), t, 1 - O.hp / O.maxhp, clamp(O.flash * 5, 0, 0.7) * (calm ? 0.3 : 1));
+  b.face(oppExpr(), t, 1 - O.hp / O.maxhp, clamp(O.flash * 5, 0, 0.7) * (calm ? 0.3 : 1), faceRate);
 }
 
 /** Pose you, seen from behind. `showFace` skips redrawing a face the camera can't see. */

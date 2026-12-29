@@ -35,6 +35,15 @@ export function part(
   return m;
 }
 
+/** Take every shared outline off a tree. */
+export function dropOutlines(root: THREE.Object3D): void {
+  const all: THREE.Object3D[] = [];
+  root.traverse((o) => {
+    if (o instanceof THREE.Mesh && o.material === ink) all.push(o);
+  });
+  for (const o of all) o.removeFromParent();
+}
+
 export function canvasTexture(
   w: number,
   h: number,
@@ -79,6 +88,7 @@ export function disposeTree(root: THREE.Object3D): void {
     if (o instanceof THREE.InstancedMesh) o.dispose();
     if (o instanceof THREE.Mesh) (o.geometry as THREE.BufferGeometry).dispose();
     if (!(o instanceof THREE.Mesh || o instanceof THREE.Sprite)) return;
+    if (o instanceof THREE.Mesh) o.customDepthMaterial?.dispose();
     const mats = o.material as THREE.Material | THREE.Material[];
     for (const m of Array.isArray(mats) ? mats : [mats]) {
       if (m === ink) continue;

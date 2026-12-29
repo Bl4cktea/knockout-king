@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { shade } from '../util/color';
 import { headWidth, onHead, shell } from './head';
-import { cord, loft, lump, paint } from './boxer-mesh';
+import { cord, loft, lump, paint, seg } from './boxer-mesh';
 import { part } from './toon';
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -47,7 +47,7 @@ export function buildHair(style: number, colour: string, shape: number): THREE.G
   const spike = (a: number, y: number, len: number, r: number, lean: THREE.Vector3): THREE.Mesh => {
     const p = onHead(shape, a, y, -0.06);
     const dir = p.clone().normalize().add(lean).normalize();
-    const cone = new THREE.ConeGeometry(r, len, 10).translate(0, len / 2, 0);
+    const cone = new THREE.ConeGeometry(r, len, seg(10, 6)).translate(0, len / 2, 0);
     const m = part(cone, paint(colour), g, p.x, p.y, p.z);
     m.quaternion.setFromUnitVectors(UP, dir);
     return m;
@@ -179,7 +179,11 @@ export function buildHair(style: number, colour: string, shape: number): THREE.G
     }
     case 7: {
       lump(g, colour, [0, 1.12, -0.18], [0.3, 0.27, 0.29]);
-      const tie = part(new THREE.TorusGeometry(0.17, 0.05, 8, 18), paint('#ffd23f'), g);
+      const tie = part(
+        new THREE.TorusGeometry(0.17, 0.05, seg(8, 5), seg(18, 8)),
+        paint('#ffd23f'),
+        g,
+      );
       tie.position.set(0, 0.9, -0.14);
       tie.rotation.x = Math.PI / 2 - 0.15;
       cord(g, dark, 0.02, [

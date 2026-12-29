@@ -9,6 +9,21 @@ export type Row = readonly [y: number, w: number, d: number, z?: number];
 const curve = (a: number, b: number, c: number, d: number, t: number): number =>
   b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
 
+let detail = 1;
+/** Build shapes with `k` times the usual number of segments, for boxers seen from across the ring. */
+export function withDetail<T>(k: number, make: () => T): T {
+  const old = detail;
+  detail = k;
+  try {
+    return make();
+  } finally {
+    detail = old;
+  }
+}
+/** A segment count at the current level of detail. */
+export const seg = (n: number, least = 3): number =>
+  detail === 1 ? n : Math.max(Math.min(n, least), Math.round(n * detail));
+
 /** Ring `i + t` of a loft, interpolated. */
 function ring(rows: readonly Row[], i: number, t: number): [number, number, number, number] {
   const row = (k: number): Row => rows[Math.max(0, Math.min(rows.length - 1, k))] as Row;
@@ -32,26 +47,28 @@ export function section(rows: readonly Row[], y: number): { w: number; d: number
  */
 export function loft(
   rows: readonly Row[],
-  seg = 24,
+  sides = 24,
   steps = 3,
   square = 2,
   arc?: readonly [number, number],
 ): THREE.BufferGeometry {
   const pos: number[] = [];
   const index: number[] = [];
+  const around = seg(sides, arc ? 4 : 10);
+  steps = seg(steps, Math.min(steps, 2));
   const n = (rows.length - 1) * steps;
   for (let r = n; r >= 0; r--) {
     const i = Math.min(rows.length - 2, Math.floor(r / steps));
     const [y, w, d, z] = ring(rows, i, r / steps - i);
-    for (let s = 0; s < seg; s++) {
-      const a = arc ? arc[0] + ((arc[1] - arc[0]) * s) / (seg - 1) : (s / seg) * Math.PI * 2;
+    for (let s = 0; s < around; s++) {
+      const a = arc ? arc[0] + ((arc[1] - arc[0]) * s) / (around - 1) : (s / around) * Math.PI * 2;
       const [c, k] = [Math.cos(a), Math.sin(a)];
       pos.push(Math.sign(c) * Math.abs(c) ** (2 / square) * w, y);
       pos.push(z + Math.sign(k) * Math.abs(k) ** (2 / square) * d);
-      if (r === 0 || (arc && s === seg - 1)) continue;
-      const o = (n - r) * seg;
-      const e = (s + 1) % seg;
-      index.push(o + s, o + e, o + seg + s, o + e, o + seg + e, o + seg + s);
+      if (r === 0 || (arc && s === around - 1)) continue;
+      const o = (n - r) * around;
+      const e = (s + 1) % around;
+      index.push(o + s, o + e, o + around + s, o + e, o + around + e, o + around + s);
     }
   }
   const g = new THREE.BufferGeometry();
@@ -81,8 +98,12 @@ export function lump(
   size: readonly [number, number, number],
   outline = true,
 ): THREE.Mesh {
-  const big = Math.max(...size) > 0.2;
-  const g = new THREE.SphereGeometry(1, big ? 20 : 12, big ? 14 : 8);
+  const reach = Math.max(...size);
+  const big = reach > 0.2;
+  // Only the largest shapes need every segment to look round.
+  const k = reach > 0.5 ? 1 : 0.8;
+  const [w, h] = detail === 1 ? [big ? 20 : 12, big ? 14 : 8] : big ? [18 * k, 12 * k] : [10, 7];
+  const g = new THREE.SphereGeometry(1, seg(Math.round(w), 6), seg(Math.round(h), 4));
   return part(g.scale(...size), paint(color), parent, ...at, outline);
 }
 
@@ -95,26 +116,26 @@ export function cord(
   outline = false,
 ): THREE.Mesh {
   const path = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)));
-  const g = new THREE.TubeGeometry(path, pts.length > 2 ? 10 : 1, r, outline ? 8 : 5);
+  const g = new THREE.TubeGeometry(
+    path,
+    pts.length > 2 ? seg(10, 5) : 1,
+    r,
+    outline ? seg(8, 5) : seg(5),
+  );
   return part(g, paint(color), parent, 0, 0, 0, outline);
 }
 
 const isInk = (o: THREE.Object3D): boolean =>
   o instanceof THREE.Mesh && (o.material as THREE.Material).side === THREE.BackSide;
 
-/**
- * Fuse a tree of painted parts into one mesh with colours stored per corner, plus one mesh for all
- * its outlines. A boxer is some 150 pieces; this is what keeps it to a few dozen draw calls.
- */
-export function bake(
-  tree: THREE.Object3D,
-  mat: THREE.Material,
-  parent: THREE.Object3D,
-  extraInk: THREE.BufferGeometry[] = [],
-): THREE.Mesh {
+/** Weld a tree of painted parts into one shape with colours stored per corner, and its outline. */
+export function fuse(tree: THREE.Object3D): {
+  solid: THREE.BufferGeometry;
+  hull: THREE.BufferGeometry | null;
+} {
   tree.updateMatrixWorld(true);
   const solid: THREE.BufferGeometry[] = [];
-  const hull = [...extraInk];
+  const hull: THREE.BufferGeometry[] = [];
   tree.traverse((o) => {
     if (!(o instanceof THREE.Mesh) || isInk(o)) return;
     const src = o.geometry as THREE.BufferGeometry;
@@ -132,8 +153,23 @@ export function bake(
     g.setAttribute('color', col);
     solid.push(g);
   });
-  const mesh = part(mergeGeometries(solid), mat, parent, 0, 0, 0, hull.length > 0);
-  const ink = mesh.children[0];
-  if (ink instanceof THREE.Mesh) ink.geometry = mergeGeometries(hull);
+  return {
+    solid: mergeGeometries(solid),
+    hull: hull.length ? mergeGeometries(hull) : null,
+  };
+}
+
+/** A tree of painted parts as one mesh, plus one for its outline when `ink` is set. */
+export function bake(
+  tree: THREE.Object3D,
+  mat: THREE.Material,
+  parent: THREE.Object3D,
+  ink = true,
+): THREE.Mesh {
+  const { solid, hull } = fuse(tree);
+  const mesh = part(solid, mat, parent, 0, 0, 0, ink && !!hull);
+  mesh.castShadow = false; // too small to matter, or already part of a rig's shadow
+  const line = mesh.children[0];
+  if (line instanceof THREE.Mesh && hull) line.geometry = hull;
   return mesh;
 }
