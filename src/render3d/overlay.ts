@@ -49,9 +49,11 @@ export function drawOverlay(
   for (const p of parts) {
     // Stars are 3D (see impact.ts), and hit words would float loose once the knockdown camera cuts.
     if (p.k === 's' || (down && p.k === 't')) continue;
-    pin(p.x, p.y);
+    // The game puts the damage of a blocked punch right on top of the word BLOCK.
+    const chip = p.k === 't' && p.text?.startsWith('-');
+    pin(p.x + (chip ? 62 : 0), p.y);
     ctx.globalAlpha = particleAlpha(p);
-    if (p.k === 't') bigText(ctx, p.text ?? '', 0, 0, p.size, p.color);
+    if (p.k === 't') bigText(ctx, p.text ?? '', 0, 0, Math.max(p.size, 17), p.color);
     else {
       ctx.fillStyle = p.color;
       ctx.beginPath();

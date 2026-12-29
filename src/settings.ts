@@ -75,10 +75,11 @@ export function computeGrade(
 
 export function formatBoutTime(seconds: number | null): string {
   if (seconds === null || !Number.isFinite(seconds)) return '--:--.-';
-  const s = Math.max(0, seconds);
-  const mins = Math.floor(s / 60);
-  const secs = Math.floor(s % 60);
-  const tenths = Math.floor((s - Math.floor(s)) * 10);
+  // In whole tenths, as records are stored: 34.9 is a hair less than that in binary.
+  const all = Math.round(Math.max(0, seconds) * 10);
+  const mins = Math.floor(all / 600);
+  const secs = Math.floor(all / 10) % 60;
+  const tenths = all % 10;
   return `${mins}:${secs < 10 ? '0' : ''}${secs}.${tenths}`;
 }
 

@@ -222,10 +222,10 @@ export function posePlayer(b: Boxer, foe: Boxer, showFace: boolean): void {
   for (const side of [-1, 1] as const) {
     const bob = Math.sin(t * 5 + side) * 0.04 * (calm ? 0.3 : 1);
     hand.set(-side * 0.72, 2.75 + bob, 0.8);
-    hand.lerp(target.set(-side * 0.33, 3.15, 0.85), guard);
+    hand.lerp(target.set(-side * 0.86, 3.5, 0.7), guard);
     hand.x += slip * 0.14;
     hand.lerp(target.set(-side * 0.66, 1.72 + heave * 3, 0.72), winded * (1 - guard));
-    let size = 1.1;
+    let size = 1.1 + guard * 0.2;
     let glow = P.counterWin > 0 ? 0.5 : 0;
     if (P.punch?.hand === side) {
       target.copy(b.mark);

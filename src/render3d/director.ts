@@ -147,6 +147,12 @@ export class Director {
         const d = 3.9 + 1.2 * Math.exp(-1.6 * t);
         p.set(Math.sin(a) * d, 2.45, YOU_Z - Math.cos(a) * d);
         l.set(0, 1.65, YOU_Z);
+        // Sideways phones show the result card on the right, so stand to the left of it.
+        const aside = clamp((aspect - 1.5) * 1.6, 0, 1.1);
+        p.x -= Math.cos(a) * aside;
+        p.z -= Math.sin(a) * aside;
+        l.x -= Math.cos(a) * aside;
+        l.z -= Math.sin(a) * aside;
         return Infinity;
       }
       default:

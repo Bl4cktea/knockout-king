@@ -90,6 +90,20 @@ export function initUI(): () => void {
   // A shared link (#f=...) opens a "challenges you" screen for that boxer.
   const clearHash = (): void => history.replaceState(null, '', location.pathname + location.search);
   const challenger = decodeChallenger(new URLSearchParams(location.hash.slice(1)).get('f') ?? '');
+  /** Starting any bout from the page answers the challenge card. */
+  const closeChallenge = (): void => {
+    if (challengeOverlay.hidden) return;
+    challengeOverlay.hidden = true;
+    clearHash();
+  };
+  /** With the buttons beside or below the ring, the ring may be scrolled away as a bout starts. */
+  const showRing = (): void => {
+    if (!isFull())
+      el('c').parentElement?.scrollIntoView({
+        behavior: isReducedMotion() ? 'auto' : 'smooth',
+        block: 'nearest',
+      });
+  };
   if (challenger) {
     const fighter = challengerFighter(challenger);
     selectFighter(fighter);
@@ -99,13 +113,11 @@ export function initUI(): () => void {
     challengeOverlay.hidden = false;
     el<HTMLButtonElement>('challenge-accept').addEventListener('click', () => {
       ac();
-      challengeOverlay.hidden = true;
-      clearHash();
+      closeChallenge();
       newFight(fighter);
     });
     el<HTMLButtonElement>('challenge-decline').addEventListener('click', () => {
-      challengeOverlay.hidden = true;
-      clearHash();
+      closeChallenge();
       selectFighter(initialFighter);
       nm.value = settings.name;
       renderCircuit();
@@ -150,10 +162,12 @@ export function initUI(): () => void {
         btn.addEventListener('click', (e) => {
           ac();
           setPaused(false);
+          closeChallenge();
           selectFighter(f);
           nm.value = settings.name;
           newFight(f);
           renderCircuit();
+          showRing();
           if (e.detail > 0) btn?.blur();
         });
         btn.dataset.venue = f.id;
@@ -244,6 +258,7 @@ export function initUI(): () => void {
   const advanceOrFight = (): void => {
     ac();
     setPaused(false);
+    closeChallenge();
     const curIdx = ROSTER.findIndex((f) => f.id === G.selectedFighter.id);
     if (G.scene === 'win' && curIdx >= 0 && curIdx < ROSTER.length - 1) {
       const nextF = ROSTER[curIdx + 1];
@@ -254,6 +269,7 @@ export function initUI(): () => void {
     }
     newFight(G.selectedFighter);
     renderCircuit();
+    showRing();
   };
 
   nextRival.addEventListener('click', (e) => {
@@ -306,7 +322,7 @@ export function initUI(): () => void {
   });
 
   nm.addEventListener('input', () => {
-    settings.name = cleanName(nm.value);
+    settings.name = cleanName(nm.value, G.selectedFighter.name);
     saveSettings();
     updateWardrobePreview();
   });
@@ -382,13 +398,14 @@ export function initUI(): () => void {
     });
   }
 
-  // Once a bout has started, collapse the panel; "Learn more" brings everything back.
+  // Once a bout has started, collapse the panel; the "Wardrobe" button brings everything back.
   const panel = el<HTMLElement>('panel');
+  const MORE = 'Wardrobe, controls and settings';
   const learn = el<HTMLButtonElement>('learn');
   learn.addEventListener('click', (e) => {
     const open = panel.toggleAttribute('data-expanded');
     learn.setAttribute('aria-expanded', String(open));
-    learn.textContent = open ? 'Show less' : 'Learn more';
+    learn.textContent = open ? 'Show less' : MORE;
     if (e.detail > 0) learn.blur();
   });
 
@@ -442,6 +459,8 @@ export function initUI(): () => void {
       const curIdx = ROSTER.findIndex((f) => f.id === G.selectedFighter.id);
       if (G.scene === 'win' && curIdx >= 0 && curIdx < ROSTER.length - 1) {
         nextRival.textContent = 'Next rival';
+      } else if (G.scene === 'win' && curIdx >= 0) {
+        nextRival.textContent = 'Defend the title';
       } else if (G.scene === 'fight' || G.scene === 'intro') {
         nextRival.textContent = 'Restart bout';
       } else {

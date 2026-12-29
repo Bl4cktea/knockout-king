@@ -148,7 +148,8 @@ export function drawCounts(ctx: Ctx, l: Layout, dt: number, calm: boolean): void
   if (rival) {
     if (n < 1) return;
     const y = HUD_H + Math.max(52, l.h * 0.14);
-    const x = l.w > l.h * 1.6 ? l.w * 0.25 : mid; // beside him where there is width to spare
+    // Off to the side: his knocked-out face is the best thing on the screen.
+    const x = Math.max(l.w * 0.2, 96);
     count(ctx, x, y, n, since, WHITE, calm);
     pips(ctx, x, y + 48, n, 10, GOLD);
   } else if (G.playerDown) {

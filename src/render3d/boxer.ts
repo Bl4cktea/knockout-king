@@ -293,8 +293,9 @@ export class Boxer {
     a.glow.visible = glow > 0.03;
     // Fades from lit leather to a flat, unshaded glow, so a tell shows from any side.
     const hot = Math.min(1, glow * 2.2);
-    a.leather.color.setScalar(1 - hot);
-    a.leather.emissive.copy(HOT).multiplyScalar(hot);
+    // The glow leads the fade: an even mix of the two is a muddy brown.
+    a.leather.color.setScalar(1 - hot * hot);
+    a.leather.emissive.copy(HOT).multiplyScalar(Math.sqrt(hot));
     this.shoulder(i, from);
     dir.copy(p).sub(from).normalize();
     aim.set(0, 0.25, 1);

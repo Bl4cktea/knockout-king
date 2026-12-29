@@ -27,6 +27,9 @@ const syncHeld = (): void => {
   held.blk = tracker.isHeld('blk');
 };
 
+/** The "challenges you" card wants an answer first; no bout may start behind it. */
+const challenged = (): boolean => !!document.querySelector('#challenge-overlay:not([hidden])');
+
 /** A pause this long (ms) since the last blow means a player has stopped mashing. */
 const CALM = 1000;
 let lastBlow = -Infinity;
@@ -36,6 +39,7 @@ let lastBlow = -Infinity;
  * only Start or its own buttons, and a loss waits until the mashing stops.
  */
 function act(a: Action): void {
+  if (challenged()) return;
   const now = performance.now();
   const calm = now - lastBlow > CALM;
   if (a !== 'start') {
@@ -154,7 +158,7 @@ export function initInput(canvas: HTMLCanvasElement, pad: HTMLElement): void {
     // On a phone the controls only exist in full screen, so tapping the game goes there first.
     if (isTouchUI() && !isFull()) setFull(true);
     if (G.paused) setPaused(false);
-    else if (G.scene === 'title' || G.scene === 'win' || G.scene === 'lose') press('start');
+    else if (G.scene === 'title' || G.scene === 'win' || G.scene === 'lose') act('start');
   });
 
   // Start: pause/resume a live bout, otherwise start (same as Enter).
@@ -162,7 +166,7 @@ export function initInput(canvas: HTMLCanvasElement, pad: HTMLElement): void {
   start?.addEventListener('click', (e) => {
     ac();
     if (canPause()) togglePause();
-    else press('start');
+    else act('start');
     if (e.detail > 0) start.blur();
   });
 

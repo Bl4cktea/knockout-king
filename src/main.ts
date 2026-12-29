@@ -81,10 +81,14 @@ function try3D<T>(run: (v: View3D) => T): T | undefined {
   }
 }
 
+let was = G.scene;
 /** Pick the view for this frame. A bout never changes look halfway unless 3D stops working. */
 function choose3D(): boolean {
   const busy = G.scene === 'intro' || G.scene === 'fight';
-  if (view?.tooSlow && !busy && forced !== '3d') drop3D('too slow on this device');
+  // On a slow device the change waits for the next entrance, so nobody loses their celebration.
+  const fresh = G.scene === 'title' || (G.scene === 'intro' && was !== 'intro');
+  was = G.scene;
+  if (view?.tooSlow && fresh && forced !== '3d') drop3D('too slow on this device');
   if (build3D && !busy) {
     const build = build3D;
     build3D = null;
@@ -136,6 +140,12 @@ function fit(): void {
 }
 new ResizeObserver(() => (needFit = true)).observe(cv);
 addEventListener('resize', () => (needFit = true));
+// The full-screen button moves aside for a result card, and back again for the scoreboard.
+const cards = new MutationObserver(() => (needFit = true));
+for (const id of ['victory-overlay', 'defeat-overlay', 'challenge-overlay']) {
+  const card = document.getElementById(id);
+  if (card) cards.observe(card, { attributeFilter: ['hidden'] });
+}
 
 // Fixed-timestep simulation: identical behaviour on 60, 120 or 144 Hz screens.
 let last = performance.now();

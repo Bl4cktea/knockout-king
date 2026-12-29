@@ -22,8 +22,10 @@ export function renderMiniPortrait(
   if (!ctx) return;
   ctx.save();
   ctx.scale(dpr, dpr);
-  ctx.translate(size / 2, size / 2 - 3);
-  const s = (size / 48) * (locked ? 0.25 : 0.36); // smaller, so the outline reads
+  // The large picture on the challenge card is a square with room for any hair.
+  const big = size > 64;
+  ctx.translate(size / 2, size / 2 + (big ? size * 0.08 : -3));
+  const s = (size / 48) * (locked ? 0.25 : big ? 0.27 : 0.36); // smaller, so the outline reads
   ctx.scale(s, s);
   drawFace(ctx, face, {
     expr: defeated ? 'stunned' : 'taunt',
