@@ -106,8 +106,8 @@ export class View3D {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.quality.pixelRatio));
     this.renderer.setSize(w, h, false);
     this.cam.aspect = w / h;
-    // Taller than 4:3 (a phone held upright): widen the view so both boxers' reach still fits.
-    const tan = Math.tan((FOV * Math.PI) / 360) * Math.max(1, 4 / 3 / this.cam.aspect);
+    // Taller than wide (a phone held upright): widen the view so both boxers' reach still fits.
+    const tan = Math.tan((FOV * Math.PI) / 360) * Math.max(1, 1 / this.cam.aspect);
     this.cam.fov = (Math.atan(tan) * 360) / Math.PI;
     this.cam.updateProjectionMatrix();
   }

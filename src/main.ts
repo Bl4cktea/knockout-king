@@ -14,6 +14,7 @@ import { press } from './sim/combat';
 import { step } from './sim/step';
 import { G, O, P, looks } from './sim/state';
 import { initUI } from './ui';
+import { savedView } from './view-mode';
 
 loadSettings();
 
@@ -45,7 +46,7 @@ let needFit = true;
 // The 3D view loads after the page is playable, on its own canvas under the 2D one. If it can't
 // start, breaks or crawls, the 2D view simply carries on. ?view=2d or ?view=3d forces a choice.
 const glCanvas = document.getElementById('gl') as HTMLCanvasElement;
-const forced = new URLSearchParams(location.search).get('view');
+const forced = new URLSearchParams(location.search).get('view') ?? savedView();
 let view: View3D | null = null;
 let show3D = false;
 if (forced !== '2d') {

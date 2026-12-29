@@ -118,7 +118,7 @@ export function initUI(): () => void {
 
   const updateWardrobePreview = (): void => {
     const look = editTarget === 'opp' ? looks.opp : looks.player;
-    renderFullPreview(custPreview, look);
+    renderFullPreview(custPreview, look, editTarget === 'opp' ? G.selectedFighter.id : 'player');
     custTargetBtn.textContent =
       editTarget === 'opp' ? 'Edit you instead' : 'Edit the rival instead';
     custTargetLabel.textContent =

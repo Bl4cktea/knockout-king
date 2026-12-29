@@ -3,6 +3,7 @@ import { drawFace } from './face/draw';
 import { bodyTone } from './face/palette';
 import type { Look } from './fighters/types';
 import { NEUTRAL_POSE, drawBoxer } from './render/opponent';
+import { savedView } from './view-mode';
 
 const LOCKED_FILL = '#05060a';
 
@@ -40,12 +41,40 @@ export function renderMiniPortrait(
   ctx.fillRect(0, 0, cv.width, cv.height);
 }
 
-/**
- * Full-body picture for the wardrobe: the same figure the 2D ring draws, in guard stance.
- * SWAP POINT for the 3D picture: once src/render3d/preview.ts exists, call
- * `drawLook3D(cv, look)` first and return if it says true. This is the only place that draws it.
- */
-export function renderFullPreview(cv: HTMLCanvasElement, look: Look): void {
+type Draw3D = typeof import('./render3d/preview').drawLook3D;
+let draw3D: Draw3D | null = null;
+let asked = false;
+/** What the wardrobe shows now, redrawn once the 3D code has arrived. */
+let latest: (() => void) | null = null;
+
+/** Fetch the 3D drawing code after the page is up, unless the player chose the flat view. */
+function want3D(): void {
+  const view = new URLSearchParams(location.search).get('view') ?? savedView();
+  if (asked || view === '2d') return;
+  asked = true;
+  import('./render3d/preview').then(
+    (m) => {
+      draw3D = m.drawLook3D;
+      latest?.();
+    },
+    () => undefined, // the flat picture stays
+  );
+}
+
+/** Full-body wardrobe picture, in 3D when possible. `build` is a fighter id or 'player'. */
+export function renderFullPreview(cv: HTMLCanvasElement, look: Look, build: string): void {
+  latest = () => renderFullPreview(cv, look, build);
+  want3D();
+  try {
+    if (draw3D?.(cv, look, build)) return;
+  } catch {
+    draw3D = null;
+  }
+  drawFlat(cv, look);
+}
+
+/** The same figure the 2D ring draws, in guard stance. */
+function drawFlat(cv: HTMLCanvasElement, look: Look): void {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const w = 220;
   const h = 320;
