@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { at } from '../util/math';
-import { part, toon } from './toon';
+
+export { buildHair } from './boxer-hair';
 
 /** Same curve values as the 2D head outlines (src/face/draw.ts), so each head shape carries over. */
 const SHAPES: readonly (readonly [number, number, number, number, number])[] = [
@@ -74,81 +75,91 @@ export function headGeometry(shape: number): THREE.BufferGeometry {
   return g;
 }
 
-/** The part of each hairstyle that stands off the head. Bald and buzz cuts are painted on instead. */
-export function buildHair(style: number, colour: string, shape: number): THREE.Group {
-  const g = new THREE.Group();
-  const mat = toon(colour);
-  const w = headWidth(shape);
-  const ball = (r: number, x: number, y: number, z: number): THREE.Mesh =>
-    part(new THREE.SphereGeometry(r, 20, 14), mat, g, x, y, z);
-  switch (style) {
-    case 2: {
-      const q = ball(0.4, 0.06, 0.84, 0.14);
-      q.scale.set(1.15, 0.5, 1);
-      q.rotation.z = -0.12;
-      break;
-    }
-    case 3:
-      for (let r = 0; r < 3; r++)
-        for (let i = -2; i <= 2; i++) {
-          const y = 0.92 - Math.abs(i) * 0.1 - r * 0.08;
-          const s = part(
-            new THREE.ConeGeometry(0.17, 0.62, 10),
-            mat,
-            g,
-            i * 0.23,
-            y,
-            0.22 - r * 0.28,
-          );
-          s.rotation.set(0.1 - 0.25 * r, 0, -i * 0.24);
-        }
-      break;
-    case 4:
-      for (let i = 0; i < 6; i++) {
-        const a = -0.5 + i * 0.42;
-        const s = part(new THREE.ConeGeometry(0.16, 0.55, 8), mat, g);
-        s.scale.x = 0.6;
-        s.position.set(0, Math.cos(a) * 1.02, -Math.sin(a) * 0.8);
-        s.rotation.x = -a;
-      }
-      break;
-    case 5: {
-      const a = ball(0.92, 0, 0.62, -0.2);
-      a.scale.set(1.02, 0.86, 0.86);
-      break;
-    }
-    case 6: {
-      const top = ball(0.74, 0, 0.3, -0.12);
-      top.scale.set((w + 0.12) / 0.74, 0.95, 0.9);
-      const fall = part(new THREE.CapsuleGeometry(0.42, 0.75, 6, 18), mat, g, 0, -0.45, -0.42);
-      fall.scale.set((w + 0.12) / 0.42, 1, 0.75);
-      break;
-    }
-    case 7:
-      ball(0.26, 0, 1.04, -0.12);
-      break;
-    case 8: {
-      const flat = part(
-        new THREE.CylinderGeometry(w * 0.98, w * 0.86, 0.42, 28),
-        mat,
-        g,
-        0,
-        0.82,
-        0,
-      );
-      flat.scale.z = 0.88;
-      break;
-    }
-    case 9:
-      for (let i = 0; i < 22; i++) {
-        // Even spread over the crown (golden angle), leaving the forehead clear.
-        const k = i / 21;
-        const a = i * 2.4;
-        const r = Math.sqrt(k) * (w - 0.02);
-        const z = Math.sin(a) * r * 0.9;
-        ball(0.2, Math.cos(a) * r, 0.92 - k * 0.42 + (z > 0.25 ? 0.12 : 0), Math.min(z, 0.42));
-      }
-      break;
+const tables = new Map<number, { hw: number; y: number }[]>();
+/** Half the outline's width at a height, both in head space. */
+function halfWidth(shape: number, y: number): number {
+  let rows = tables.get(shape);
+  if (!rows) tables.set(shape, (rows = outline(shape)));
+  for (let i = 1; i < rows.length; i++) {
+    const [a, b] = [rows[i - 1], rows[i]];
+    if (a && b && y <= b.y) return a.hw + ((b.hw - a.hw) * (y - a.y)) / (b.y - a.y || 1);
   }
+  return 0;
+}
+
+/**
+ * A point on the head, `off` world units above the skin. `a` goes round it (0 is its left ear, a
+ * quarter turn the nose, minus a quarter turn the nape) and `y` is in head space, down being plus.
+ */
+export function onHead(shape: number, a: number, y: number, off = 0): THREE.Vector3 {
+  const hw = halfWidth(shape, Math.max(-91, Math.min(91, y)));
+  const p = new THREE.Vector3(Math.cos(a) * hw, -y, Math.sin(a) * hw * 0.92).divideScalar(100);
+  const n = p.clone();
+  n.y *= 0.65;
+  return p.addScaledVector(n.normalize(), off);
+}
+
+/** World x and head-space height of something drawn at (x, y) in the 2D face. */
+export const drawnAt = (shape: number, x: number, y: number, off = 0): THREE.Vector3 => {
+  const hw = halfWidth(shape, y / 0.96) || 1;
+  return onHead(shape, Math.acos(Math.max(-0.99, Math.min(0.99, x / 0.94 / hw))), y / 0.96, off);
+};
+
+function grid(rows: THREE.Vector3[][], wrap: boolean): THREE.BufferGeometry {
+  const n = (rows[0] as THREE.Vector3[]).length;
+  const index: number[] = [];
+  for (let r = 0; r < rows.length - 1; r++)
+    for (let s = 0; s < (wrap ? n : n - 1); s++) {
+      const [i, e] = [r * n + s, r * n + ((s + 1) % n)];
+      index.push(i, e, i + n, e, e + n, i + n);
+    }
+  const g = new THREE.BufferGeometry().setFromPoints(rows.flat());
+  g.setIndex(index);
+  g.computeVertexNormals();
   return g;
+}
+
+/** A layer lying on the head between two lines round it: a cap of hair, a beard or a headband. */
+export function shell(
+  shape: number,
+  off: number,
+  bottom: (a: number) => number,
+  top?: (a: number) => number,
+): THREE.BufferGeometry {
+  const N = 48;
+  const ring = (k: number, o: number): THREE.Vector3[] =>
+    Array.from({ length: N }, (_, s) => {
+      const a = (s / N) * Math.PI * 2;
+      const [y0, y1] = [top ? Math.min(top(a), bottom(a)) : -91, bottom(a)];
+      return onHead(shape, a, y0 + (y1 - y0) * k, o);
+    });
+  const steps = top ? 3 : 9;
+  const rows = Array.from({ length: steps + 1 }, (_, i) => ring(i / steps, off));
+  // Tuck the edges into the skin, so the layer has a visible thickness.
+  if (top) rows.unshift(ring(0, -0.02));
+  rows.push(ring(1, -0.02));
+  return grid(rows, true);
+}
+
+/** A raised patch covering an oval of the drawn face: a lens, an eyepatch or a goatee. */
+export function patch(
+  shape: number,
+  x: number,
+  y: number,
+  rx: number,
+  ry: number,
+  off: number,
+  square = 2,
+): THREE.BufferGeometry {
+  const N = 28;
+  const rows = [0.02, 0.5, 0.9, 1, 1.02].map((r, i) =>
+    Array.from({ length: N }, (_, s) => {
+      const a = (s / N) * Math.PI * 2;
+      const [c, k] = [Math.cos(a), Math.sin(a)];
+      const dx = Math.sign(c) * Math.abs(c) ** (2 / square) * rx * r;
+      const dy = Math.sign(k) * Math.abs(k) ** (2 / square) * ry * r;
+      return drawnAt(shape, x + dx, y + dy, [off, off, off * 0.96, off * 0.8, -0.02][i]);
+    }),
+  );
+  return grid(rows, true);
 }
