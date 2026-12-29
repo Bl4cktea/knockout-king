@@ -51,9 +51,9 @@ export function drawOverlay(
     if (p.k === 's' || (down && p.k === 't')) continue;
     // The game puts the damage of a blocked punch right on top of the word BLOCK.
     const chip = p.k === 't' && p.text?.startsWith('-');
-    pin(p.x + (chip ? 62 : 0), p.y);
+    pin(p.x, p.y);
     ctx.globalAlpha = particleAlpha(p);
-    if (p.k === 't') bigText(ctx, p.text ?? '', 0, 0, Math.max(p.size, 17), p.color);
+    if (p.k === 't') bigText(ctx, p.text ?? '', chip ? 62 : 0, 0, Math.max(p.size, 17), p.color);
     else {
       ctx.fillStyle = p.color;
       ctx.beginPath();
