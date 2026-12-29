@@ -46,6 +46,8 @@ let draw3D: Draw3D | null = null;
 let asked = false;
 /** What the wardrobe shows now, redrawn once the 3D code has arrived. */
 let latest: (() => void) | null = null;
+/** What the canvas holds, so an unchanged picture isn't drawn again as a bout starts or ends. */
+let drawn = '';
 
 /** Fetch the 3D drawing code after the page is up, unless the player chose the flat view. */
 function want3D(): void {
@@ -55,6 +57,7 @@ function want3D(): void {
   import('./render3d/preview').then(
     (m) => {
       draw3D = m.drawLook3D;
+      drawn = '';
       latest?.();
     },
     () => undefined, // the flat picture stays
@@ -65,6 +68,9 @@ function want3D(): void {
 export function renderFullPreview(cv: HTMLCanvasElement, look: Look, build: string): void {
   latest = () => renderFullPreview(cv, look, build);
   want3D();
+  const key = build + JSON.stringify(look);
+  if (key === drawn) return;
+  drawn = key;
   try {
     if (draw3D?.(cv, look, build)) return;
   } catch {

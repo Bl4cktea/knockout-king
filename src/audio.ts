@@ -13,6 +13,19 @@ let AC: AudioContext | null = null;
 let store: SoundStore | null = null;
 let engine: Engine | null = null;
 let askedAt = -Infinity;
+/** Something in the sound code broke on this browser: play on in silence. */
+let broken = false;
+
+function guard(run: () => void): void {
+  if (broken) return;
+  try {
+    run();
+  } catch (e) {
+    broken = true;
+    console.warn('Sound switched off', e);
+    void AC?.suspend().catch(() => {});
+  }
+}
 
 const hidden = (): boolean => typeof document !== 'undefined' && document.hidden;
 
@@ -25,7 +38,7 @@ function onVisibility(): void {
 
 function wake(): void {
   // Phones also use an "interrupted" state, after a call for example.
-  if (!AC || AC.state === 'running' || hidden()) return;
+  if (!AC || broken || AC.state === 'running' || hidden()) return;
   askedAt = performance.now();
   void AC.resume().catch(() => {});
 }
@@ -46,13 +59,17 @@ export function ac(): AudioContext | null {
       /* audio unavailable */
     }
   }
-  engine?.setMuted(settings.muted);
+  guard(() => engine?.setMuted(settings.muted));
   wake();
   return AC;
 }
 
 /** Called once per frame, before or after audio is unlocked. */
 export function updateAudio(scene: AudioScene, dt: number): void {
+  guard(() => run(scene, dt));
+}
+
+function run(scene: AudioScene, dt: number): void {
   if (!store) {
     // Get the sounds ready while the title is showing, before the first tap allows any.
     store = new SoundStore();
@@ -67,7 +84,7 @@ function play(id: SfxId): void {
   if (!engine || !AC || settings.muted || hidden()) return;
   // The gesture that unlocks sound may sound at once, but a locked page must not store up noise.
   if (AC.state !== 'running' && performance.now() - askedAt > 250) return;
-  engine.play(id);
+  guard(() => engine?.play(id));
 }
 
 /** One function per sound, by name: `sfx.punch()`. */

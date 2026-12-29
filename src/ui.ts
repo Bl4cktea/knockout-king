@@ -116,9 +116,13 @@ export function initUI(): () => void {
 
   const cards: HTMLButtonElement[] = [];
 
+  let previewDue = false;
   const updateWardrobePreview = (): void => {
     const look = editTarget === 'opp' ? looks.opp : looks.player;
-    renderFullPreview(custPreview, look, editTarget === 'opp' ? G.selectedFighter.id : 'player');
+    // Full screen covers the wardrobe: draw it on the way out, not at the opening bell.
+    previewDue = isFull();
+    if (!previewDue)
+      renderFullPreview(custPreview, look, editTarget === 'opp' ? G.selectedFighter.id : 'player');
     custTargetBtn.textContent =
       editTarget === 'opp' ? 'Edit you instead' : 'Edit the rival instead';
     custTargetLabel.textContent =
@@ -290,10 +294,12 @@ export function initUI(): () => void {
     r.checked = r.value === showing;
     r.addEventListener('change', () => {
       if (!r.checked) return;
-      saveView(r.value === '2d' ? '2d' : '3d');
+      const flat = r.value === '2d';
+      const saved = saveView(flat ? '2d' : '3d');
       // ?view= in the address would win over the choice just made, so take it out.
       const url = new URL(location.href);
       url.searchParams.delete('view');
+      if (flat && !saved) url.searchParams.set('view', '2d');
       if (url.href === location.href) location.reload();
       else location.replace(url);
     });
@@ -425,6 +431,7 @@ export function initUI(): () => void {
 
     syncResults();
     syncPad();
+    if (previewDue && !isFull()) updateWardrobePreview();
 
     if (G.scene !== lastScene || G.selectedFighter.id !== lastFighterId) {
       // A bout started from the page (circuit list, rematch) needs the controls, which on a

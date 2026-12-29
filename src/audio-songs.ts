@@ -173,7 +173,7 @@ export const SONGS: Record<string, Song> = {
 
 /** The rival's own groove; visitors from challenge links get the bounciest one. */
 export const songFor = (rivalId: string): string =>
-  rivalId !== 'title' && Object.hasOwn(SONGS, rivalId) ? rivalId : 'gabby';
+  rivalId !== 'title' && Object.prototype.hasOwnProperty.call(SONGS, rivalId) ? rivalId : 'gabby';
 
 export interface Note {
   ins: InstrumentId;

@@ -27,6 +27,24 @@ const syncHeld = (): void => {
   held.blk = tracker.isHeld('blk');
 };
 
+/** A pause this long (ms) since the last blow means a player has stopped mashing. */
+const CALM = 1000;
+let lastBlow = -Infinity;
+
+/**
+ * Fight buttons still being mashed as a bout ends must not skip its result: the win card takes
+ * only Start or its own buttons, and a loss waits until the mashing stops.
+ */
+function act(a: Action): void {
+  const now = performance.now();
+  const calm = now - lastBlow > CALM;
+  if (a !== 'start') {
+    lastBlow = now;
+    if (G.scene === 'win' || (G.scene === 'lose' && !calm)) return;
+  }
+  press(a);
+}
+
 const canPause = (): boolean => G.scene === 'intro' || G.scene === 'fight';
 
 /** Pause or resume. Releases every held input so nothing is stuck when play resumes. */
@@ -106,7 +124,7 @@ export function initInput(canvas: HTMLCanvasElement, pad: HTMLElement): void {
       tracker.press('k:' + key, 'blk');
       syncHeld();
     }
-    press(a);
+    act(a);
   });
 
   addEventListener('keyup', (e) => {
@@ -127,6 +145,9 @@ export function initInput(canvas: HTMLCanvasElement, pad: HTMLElement): void {
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) away();
   });
+
+  // iPhones only let sound start as a finger lifts, not as it lands.
+  ['pointerup', 'touchend'].forEach((ev) => addEventListener(ev, () => ac(), { passive: true }));
 
   canvas.addEventListener('pointerdown', () => {
     ac();
@@ -175,7 +196,7 @@ export function initInput(canvas: HTMLCanvasElement, pad: HTMLElement): void {
         tracker.press(src, 'blk');
         syncHeld();
       }
-      press(a);
+      act(a);
     });
     const up = (): void => {
       b.classList.remove('on');

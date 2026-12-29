@@ -1200,6 +1200,12 @@ input:is([type='checkbox'], [type='radio']) {
 .row .check {
   min-height: 44px;
 }
+.no3d {
+  display: none;
+}
+[data-no3d] .no3d {
+  display: inline;
+}
 .seg {
   display: flex;
   align-items: center;

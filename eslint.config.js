@@ -13,4 +13,13 @@ export default tseslint.config(
       globals: { ...globals.browser },
     },
   },
+  {
+    files: ['src/**/*.ts'],
+    rules: {
+      'no-restricted-properties': [
+        'error',
+        { object: 'Object', property: 'hasOwn', message: 'Missing before Safari 15.4.' },
+      ],
+    },
+  },
 );

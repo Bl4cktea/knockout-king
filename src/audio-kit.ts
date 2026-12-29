@@ -650,7 +650,9 @@ const RECIPES: Record<SfxId | CrowdId | InstrumentId, Recipe> = {
 
 /** Samples per second of a drawn sound. */
 export const rateOf = (id: SoundId): number =>
-  id === 'bed1' || id === 'bed2' || Object.hasOwn(CROWD_RECIPES, id) ? CROWD_RATE : RATE;
+  id === 'bed1' || id === 'bed2' || Object.prototype.hasOwnProperty.call(CROWD_RECIPES, id)
+    ? CROWD_RATE
+    : RATE;
 
 /** Draw one take of a sound. Always the same result for the same input. */
 export function draw(id: SoundId, take: number): Data {

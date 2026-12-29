@@ -10,11 +10,13 @@ export function savedView(): '2d' | null {
   }
 }
 
-export function saveView(view: '2d' | '3d'): void {
+/** Returns false when the browser won't store the choice. */
+export function saveView(view: '2d' | '3d'): boolean {
   try {
     if (view === '2d') localStorage.setItem(KEY, '2d');
     else localStorage.removeItem(KEY);
+    return true;
   } catch {
-    /* storage unavailable: the choice just won't persist */
+    return false;
   }
 }

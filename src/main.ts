@@ -49,25 +49,53 @@ const glCanvas = document.getElementById('gl') as HTMLCanvasElement;
 const forced = new URLSearchParams(location.search).get('view') ?? savedView();
 let view: View3D | null = null;
 let show3D = false;
+/** Set once the 3D code has arrived. Building the scene waits for a moment without a bout. */
+let build3D: (() => View3D | null) | null = null;
 if (forced !== '2d') {
-  import('./render3d')
-    .then(({ create3D }) => {
-      view = create3D(glCanvas);
-      needFit = true;
-    })
-    .catch((e: unknown) => console.warn('3D view unavailable, staying in 2D', e));
+  import('./render3d').then(({ create3D }) => {
+    build3D = () => create3D(glCanvas);
+  }, drop3D);
 }
 
 function drop3D(reason: unknown): void {
   console.warn('Switching to the 2D view', reason);
-  view?.dispose();
+  const old = view;
   view = null;
+  // The wardrobe's View setting says so too.
+  document.documentElement.toggleAttribute('data-no3d', true);
+  try {
+    old?.dispose();
+  } catch {
+    /* already broken; there is nothing more to free */
+  }
+}
+
+/** Run part of the 3D view. If it fails, the bout carries on in 2D. */
+function try3D<T>(run: (v: View3D) => T): T | undefined {
+  if (!view) return undefined;
+  try {
+    return run(view);
+  } catch (e) {
+    drop3D(e);
+    return undefined;
+  }
 }
 
 /** Pick the view for this frame. A bout never changes look halfway unless 3D stops working. */
 function choose3D(): boolean {
   const busy = G.scene === 'intro' || G.scene === 'fight';
   if (view?.tooSlow && !busy && forced !== '3d') drop3D('too slow on this device');
+  if (build3D && !busy) {
+    const build = build3D;
+    build3D = null;
+    try {
+      view = build();
+      if (!view) drop3D('no WebGL here');
+      needFit = true;
+    } catch (e) {
+      drop3D(e);
+    }
+  }
   const want = !!view && !view.lost && (show3D || !busy);
   if (want !== show3D) {
     show3D = want;
@@ -98,7 +126,7 @@ function fit(): void {
     pw = Math.max(1, Math.min(1280, Math.round(box.width * dpr)));
     ph = Math.round((pw * H) / W);
   }
-  view?.resize(box.width, box.height);
+  try3D((v) => v.resize(box.width, box.height));
   if (pw === cv.width && ph === cv.height && bg) return;
   cv.width = pw;
   cv.height = ph;
@@ -113,11 +141,12 @@ addEventListener('resize', () => (needFit = true));
 let last = performance.now();
 let acc = 0;
 function frame(now: number): void {
+  requestAnimationFrame(frame); // first, so an error costs one frame and not the game
   const raw = (now - last) / 1000;
   const dt = Math.min(raw, 0.1);
   last = now;
   const in3D = choose3D();
-  const rate = in3D && view && !G.paused ? view.rate(dt) : 1;
+  const rate = in3D && !G.paused ? (try3D((v) => v.rate(dt)) ?? 1) : 1;
   if (!G.paused) {
     // Slow motion takes the same number of smaller steps, so it stays smooth.
     const h = STEP * rate;
@@ -125,7 +154,7 @@ function frame(now: number): void {
     let n = 0;
     while (acc >= STEP && n < 30) {
       step(h);
-      if (in3D) view?.afterStep();
+      if (in3D) try3D((v) => v.afterStep());
       acc -= STEP;
       n++;
     }
@@ -147,14 +176,9 @@ function frame(now: number): void {
   );
   if (needFit) fit();
   if (in3D && view) {
-    try {
-      view.render(ctx as CanvasRenderingContext2D, raw, now / 1000, scale, ox);
-    } catch (e) {
-      drop3D(e);
-    }
+    try3D((v) => v.render(ctx as CanvasRenderingContext2D, raw, now / 1000, scale, ox));
   } else if (bg) render(ctx as CanvasRenderingContext2D, bg, scale, ox);
   sync();
-  requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 
