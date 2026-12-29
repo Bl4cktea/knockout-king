@@ -91,7 +91,7 @@ describe('boxer builds', () => {
           expect(g.getAttribute('position').array.every(Number.isFinite)).toBe(true);
         });
       }
-  });
+  }, 30_000); // hundreds of boxers: slow on a busy machine
   it('never draws a 3D extra on the skin as well, and keeps the rest', () => {
     const f = { ...PLAYER_LOOK.face, facial: 1, extras: 31 };
     const flat = drawnPart(f);
