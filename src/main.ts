@@ -132,6 +132,7 @@ function frame(now: number): void {
       playerDown: G.playerDown,
       counter: P.counterWin > 0,
       tension: 1 - Math.max(0, Math.min(P.hp / 100, O.hp / O.maxhp)),
+      danger: Math.max(0, Math.min(1, 1 - P.hp / 100)),
       rate,
     },
     dt,
