@@ -112,22 +112,23 @@ function points(
     uB: { value: -1 },
     uA: { value: o.alpha },
     uPx: { value: 400 },
+    /** Lifetime, drag, gravity and size. Not baked in, so venues share one shader per look. */
+    uK: { value: new THREE.Vector4(o.life, Math.max(o.drag, 0.01), o.gravity, o.size) },
   };
-  const f = (n: number): string => n.toFixed(3);
   const mat = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
     blending: look === 'spark' || look === 'flash' ? THREE.AdditiveBlending : THREE.NormalBlending,
     uniforms: uni,
-    vertexShader: `uniform float uT; uniform float uB; uniform float uA; uniform float uPx;
+    vertexShader: `uniform float uT; uniform float uB; uniform float uA; uniform float uPx; uniform vec4 uK;
       attribute vec3 vel; attribute vec3 tint; attribute float seed;
       varying vec4 c; varying float r;
       void main() {
-        float age = uB < 0. ? fract(uT / ${f(o.life)} + seed) * ${f(o.life)} : uT - uB - seed * .5;
-        float u = age / ${f(o.life)};
-        float k = ${f(Math.max(o.drag, 0.01))};
+        float age = uB < 0. ? fract(uT / uK.x + seed) * uK.x : uT - uB - seed * .5;
+        float u = age / uK.x;
+        float k = uK.y;
         float d = (1. - exp(-k * age)) / k;
-        vec3 p = position + vel * d - vec3(0., ${f(o.gravity)} * (age - d) / k, 0.);
+        vec3 p = position + vel * d - vec3(0., uK.z * (age - d) / k, 0.);
         float a = smoothstep(0., .08, u) * (1. - smoothstep(.65, 1., u));
         float grow = 1.;
         ${look === 'paper' ? 'p.x += sin(age * 4. + seed * 40.) * .25;' : ''}
@@ -137,7 +138,7 @@ function points(
         c = vec4(tint, a * uA); r = age * 7. + seed * 50.;
         vec4 m = modelViewMatrix * vec4(p, 1.);
         gl_Position = a > 0. ? projectionMatrix * m : vec4(2., 2., 2., 1.);
-        gl_PointSize = ${f(o.size)} * grow * uPx * projectionMatrix[1][1] / -m.z;
+        gl_PointSize = uK.w * grow * uPx * projectionMatrix[1][1] / -m.z;
       }`,
     fragmentShader: `varying vec4 c; varying float r;
       void main() {

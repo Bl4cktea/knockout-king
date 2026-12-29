@@ -89,21 +89,26 @@ export interface CrowdStyle {
 /** Body parts, told apart in the shader by number. */
 const P = { torso: 0, head: 1, hair: 2, armL: 3, armR: 4, eyes: 5, mouth: 6, chair: 7, stick: 8 };
 
-function personGeometry(chairs: boolean, sticks: boolean): THREE.BufferGeometry {
+/** One spectator, about 150 triangles, or 110 when not `fine`: they are an inch tall at most and there are hundreds. */
+function personGeometry(chairs: boolean, sticks: boolean, fine: boolean): THREE.BufferGeometry {
   const geos: THREE.BufferGeometry[] = [];
+  const n = fine ? 7 : 6;
   const add = (g: THREE.BufferGeometry, id: number, x = 0, y = 0, z = 0): void => {
     g.translate(x, y, z);
     g.deleteAttribute('uv');
-    const n = g.getAttribute('position').count;
-    g.setAttribute('part', new THREE.BufferAttribute(new Float32Array(n).fill(id), 1));
+    const ids = new Float32Array(g.getAttribute('position').count).fill(id);
+    g.setAttribute('part', new THREE.BufferAttribute(ids, 1));
     geos.push(g);
   };
-  add(new THREE.CylinderGeometry(0.4, 0.3, 1.15, 8, 2, true), P.torso, 0, 0.62);
-  add(new THREE.SphereGeometry(0.4, 8, 3, 0, Math.PI * 2, 0, Math.PI / 2), P.torso, 0, 1.18);
-  add(new THREE.SphereGeometry(0.35, 9, 7), P.head, 0, 1.78);
-  add(new THREE.SphereGeometry(0.39, 9, 3, 0, Math.PI * 2, 0, 1.45), P.hair, 0, 1.8, -0.05);
+  add(new THREE.CylinderGeometry(0.4, 0.3, 1.15, n, 2, true), P.torso, 0, 0.62);
+  add(new THREE.SphereGeometry(0.4, n, 2, 0, Math.PI * 2, 0, Math.PI / 2), P.torso, 0, 1.18);
+  add(new THREE.SphereGeometry(0.36, n, fine ? 5 : 4), P.head, 0, 1.78);
+  add(new THREE.SphereGeometry(0.4, n, 2, 0, Math.PI * 2, 0, 1.45), P.hair, 0, 1.8, -0.05);
   for (const s of [-1, 1]) {
-    add(new THREE.BoxGeometry(0.19, 0.85, 0.19), s < 0 ? P.armL : P.armR, s * 0.44, 0.85);
+    const arm = fine
+      ? new THREE.BoxGeometry(0.19, 0.85, 0.19)
+      : new THREE.CylinderGeometry(0.12, 0.12, 0.85, 3, 1, true);
+    add(arm, s < 0 ? P.armL : P.armR, s * 0.44, 0.85);
     add(new THREE.PlaneGeometry(0.075, 0.12), P.eyes, s * 0.12, 1.8, 0.355);
   }
   add(new THREE.PlaneGeometry(0.2, 0.16), P.mouth, 0, 1.63, 0.345);
@@ -165,15 +170,22 @@ const PAINT = `
 
 const SKINS = ['#e0b48a', '#c79a72', '#a8794c', '#7a4e2c', '#59361c'];
 /** The hall is cut like a cake so that slices behind the camera are skipped. */
-const SLICES = 6;
+const SLICES = 20;
 
 export interface Crowd {
   seats: Seat[];
   /** `move` is 1, or less when motion is reduced. */
   update(t: number, hype: number, move: number): void;
+  /** Send the back rows home, keeping this share of everyone. */
+  keep(share: number): void;
 }
 
-export function buildCrowd(root: THREE.Object3D, seats: Seat[], style: CrowdStyle): Crowd {
+export function buildCrowd(
+  root: THREE.Object3D,
+  seats: Seat[],
+  style: CrowdStyle,
+  fine = true,
+): Crowd {
   const uni = { uT: { value: 0 }, uH: { value: 0 }, uG: { value: 0 } };
   const rnd = mulberry32(3);
   const patch = <M extends THREE.Material>(m: M, head: string, body: string, color = ''): M => {
@@ -235,7 +247,7 @@ export function buildCrowd(root: THREE.Object3D, seats: Seat[], style: CrowdStyl
     BODY,
     PAINT,
   );
-  const base = personGeometry(!!style.chairs, !!style.sticks);
+  const base = personGeometry(!!style.chairs, !!style.sticks, fine);
   // The colour comes from the shader above; this only switches colouring on.
   const n = base.getAttribute('position').count;
   base.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(n * 3), 3, true));
@@ -246,6 +258,7 @@ export function buildCrowd(root: THREE.Object3D, seats: Seat[], style: CrowdStyl
     ['hair', 3],
     ['stick', 3],
   ];
+  const stands: { mesh: THREE.InstancedMesh; all: number }[] = [];
   for (const people of slices) {
     if (!people.length) continue;
     const geo = base.clone();
@@ -261,6 +274,8 @@ export function buildCrowd(root: THREE.Object3D, seats: Seat[], style: CrowdStyl
     );
     mesh.computeBoundingSphere();
     if (mesh.boundingSphere) mesh.boundingSphere.radius += 1.5; // room to jump
+    stands.push({ mesh, all: people.length }); // front rows come first
+    mesh.renderOrder = 1; // after the ring, which hides many of them
     root.add(mesh);
   }
   base.dispose();
@@ -305,7 +320,7 @@ export function buildCrowd(root: THREE.Object3D, seats: Seat[], style: CrowdStyl
     );
     const mesh = new THREE.InstancedMesh(geo, m, signs.length);
     signs.forEach((s, i) => mesh.setMatrixAt(i, place(s.seat, 1, 1)));
-    mesh.frustumCulled = false;
+    mesh.renderOrder = 1;
     root.add(mesh);
   }
 
@@ -315,6 +330,9 @@ export function buildCrowd(root: THREE.Object3D, seats: Seat[], style: CrowdStyl
       uni.uT.value = t;
       uni.uH.value = hype;
       uni.uG.value = style.groove * move;
+    },
+    keep(share) {
+      for (const { mesh, all } of stands) mesh.count = Math.ceil(all * Math.min(1, share));
     },
   };
 }

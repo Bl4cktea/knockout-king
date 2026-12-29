@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { isReducedMotion } from '../../settings';
 import type { Quality } from '../quality';
-import { disposeTree } from '../toon';
+import { disposeTree, dropOutlines } from '../toon';
 import { buildCrowd } from './crowd';
 import type { CrowdStyle, Seat } from './crowd';
 import { buildBeams, buildFlashes, buildSpray } from './effects';
@@ -52,8 +52,9 @@ export function buildVenue(q: Quality, s: VenueStyle): Arena {
   const root = new THREE.Group();
   buildLights(root, s.lights, q.shadow);
   const moving = s.build(root);
+  if (!q.outlines) dropOutlines(root);
   const ring = buildRing(root, s.ring);
-  const crowd = buildCrowd(root, s.seats, s.crowd);
+  const crowd = buildCrowd(root, s.seats, s.crowd, q.fineCrowd);
   const beams = buildBeams(root, s.beams);
   const sprays = (s.sprays ?? []).map((x) => ({ ...buildSpray(root, x), moving: x.moving }));
   const flashes = buildFlashes(root, s.seats);
@@ -83,6 +84,7 @@ export function buildVenue(q: Quality, s: VenueStyle): Arena {
         confetti.pts.visible = !calm && t - at < RELOAD;
       }
     },
+    lighten: (share) => crowd.keep(share),
     dispose() {
       for (const x of [flashes, confetti, ...sprays]) x?.dispose();
       root.traverse((o) => {

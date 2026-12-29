@@ -149,7 +149,7 @@ function structure(root: THREE.Group): void {
   // fan hoods
   for (const [wall, k, y] of FANS)
     kit.add(
-      new THREE.TorusGeometry(1.95, 0.16, 8, 28),
+      new THREE.TorusGeometry(1.95, 0.16, 6, 20),
       YELLOW,
       wall === 'back' ? [k, y, -12.85] : [wall === 'left' ? -14.85 : 14.85, y, k],
       [0, wall === 'back' ? 0 : Math.PI / 2, 0],
@@ -223,7 +223,7 @@ function chains(root: THREE.Group): SetPiece {
   const link = (kit: Kit, len: number): void => {
     for (let y = 0, i = 0; y > -len; y -= 0.36, i++)
       kit.add(
-        new THREE.TorusGeometry(0.17, 0.055, 5, 8),
+        new THREE.TorusGeometry(0.17, 0.06, 4, 6),
         '#7d8b95',
         [0, y, 0],
         [0, i % 2 ? Math.PI / 2 : 0, 0],

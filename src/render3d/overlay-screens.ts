@@ -147,7 +147,8 @@ export function drawCounts(ctx: Ctx, l: Layout, dt: number, calm: boolean): void
   const mid = l.w / 2;
   if (rival) {
     if (n < 1) return;
-    const y = HUD_H + Math.max(52, l.h * 0.14);
+    // On an upright phone the pause and sound icons have that corner.
+    const y = HUD_H + (l.w < l.h ? 122 : Math.max(52, l.h * 0.14));
     // Off to the side: his knocked-out face is the best thing on the screen.
     const x = Math.max(l.w * 0.2, 96);
     count(ctx, x, y, n, since, WHITE, calm);

@@ -186,9 +186,12 @@ export function saveSettings(): void {
   }
 }
 
+/** Kept, as this is asked many times a frame. */
+let calmer: MediaQueryList | null = null;
+
 export function isReducedMotion(): boolean {
   if (settings.reduceMotion !== null) return settings.reduceMotion;
-  return (
-    typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
-  );
+  if (typeof matchMedia === 'undefined') return false;
+  calmer ??= matchMedia('(prefers-reduced-motion: reduce)');
+  return calmer.matches;
 }

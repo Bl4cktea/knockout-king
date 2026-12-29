@@ -2,6 +2,7 @@ import '@fontsource/press-start-2p/latin-400.css';
 import '@fontsource/space-grotesk/latin-400.css';
 import '@fontsource/space-grotesk/latin-500.css';
 import './style.css';
+import './util/round-rect';
 import { updateAudio } from './audio';
 import { FEEDBACK_EMAIL, FONT, H, STEP, W } from './config';
 import { initInput, setPaused } from './input';
@@ -50,7 +51,7 @@ const forced = new URLSearchParams(location.search).get('view') ?? savedView();
 let view: View3D | null = null;
 let show3D = false;
 /** Set once the 3D code has arrived. Building the scene waits for a moment without a bout. */
-let build3D: (() => View3D | null) | null = null;
+let build3D: (() => Promise<View3D | null>) | null = null;
 if (forced !== '2d') {
   import('./render3d').then(({ create3D }) => {
     build3D = () => create3D(glCanvas);
@@ -92,17 +93,16 @@ function choose3D(): boolean {
   if (build3D && !busy) {
     const build = build3D;
     build3D = null;
-    try {
-      view = build();
-      if (!view) drop3D('no WebGL here');
+    build().then((v) => {
+      view = v;
+      if (!v) drop3D('no WebGL here');
       needFit = true;
-    } catch (e) {
-      drop3D(e);
-    }
+    }, drop3D);
   }
   const want = !!view && !view.lost && (show3D || !busy);
   if (want !== show3D) {
     show3D = want;
+    needFit = true;
     cv.parentElement?.toggleAttribute('data-3d', want);
   }
   return want;
@@ -119,7 +119,10 @@ function fit(): void {
   let ph: number;
   if (show3D) {
     // The 3D view fills any shape; its overlay lays itself out from the measured box.
-    const d = Math.min(dpr, Math.sqrt(1.4e6 / Math.max(1, box.width * box.height)));
+    const d = Math.min(
+      dpr,
+      Math.sqrt((view?.hudPixels ?? 1.4e6) / Math.max(1, box.width * box.height)),
+    );
     pw = Math.max(1, Math.round(box.width * d));
     ph = Math.max(1, Math.round(box.height * d));
   } else if (box.height > 0 && box.width / box.height > W / H + 0.01) {
@@ -131,12 +134,12 @@ function fit(): void {
     ph = Math.round((pw * H) / W);
   }
   try3D((v) => v.resize(box.width, box.height));
-  if (pw === cv.width && ph === cv.height && bg) return;
+  if (pw === cv.width && ph === cv.height && (bg || show3D)) return;
   cv.width = pw;
   cv.height = ph;
   scale = Math.min(pw / W, ph / H);
   ox = Math.round((pw - W * scale) / 2);
-  bg = buildBackground(scale);
+  bg = show3D ? null : buildBackground(scale); // the 3D view has no use for it
 }
 new ResizeObserver(() => (needFit = true)).observe(cv);
 addEventListener('resize', () => (needFit = true));
@@ -184,7 +187,7 @@ function frame(now: number): void {
     },
     dt,
   );
-  if (needFit) fit();
+  if (needFit || view?.refit) fit();
   if (in3D && view) {
     try3D((v) => v.render(ctx as CanvasRenderingContext2D, raw, now / 1000, scale, ox));
   } else if (bg) render(ctx as CanvasRenderingContext2D, bg, scale, ox);

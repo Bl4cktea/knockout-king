@@ -13,6 +13,8 @@ export interface Arena {
   frontRopes: THREE.Object3D;
   /** `t` is real seconds, `hype` 0..1, `shake` the simulation's shake (0 when motion is reduced). */
   update(t: number, hype: number, shake: number): void;
+  /** Cheap savings in the middle of a bout: keep this share of the crowd. */
+  lighten(share: number): void;
   dispose(): void;
 }
 
