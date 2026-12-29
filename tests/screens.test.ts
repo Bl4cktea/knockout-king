@@ -1,12 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import html from '../index.html?raw';
 import { GABBY, ROSTER } from '../src/fighters/champ';
 import { yourTitle } from '../src/render3d/overlay-intro';
 import { HUD_H, boxFrom, layoutFor } from '../src/render3d/overlay-screen';
 import type { Box } from '../src/render3d/overlay-screen';
 import { Pop, Trail, VS, hudShown, vsShown } from '../src/render3d/overlay-state';
 import { newFight } from '../src/sim/flow';
-import { G } from '../src/sim/state';
+import { G, P } from '../src/sim/state';
 import { step } from '../src/sim/step';
+import { initPad, padState } from '../src/ui-pad';
 import { countUp, lossTip, rivalAfter } from '../src/ui-results';
 import { VENUES } from '../src/venues';
 import { saveView, savedView } from '../src/view-mode';
@@ -158,5 +160,51 @@ describe('view setting', () => {
     vi.stubGlobal('localStorage', undefined);
     expect(savedView()).toBeNull();
     expect(() => saveView('2d')).not.toThrow();
+  });
+});
+
+describe('on-screen buttons', () => {
+  beforeEach(() => {
+    newFight(GABBY);
+    G.scene = 'fight';
+  });
+  const quiet = { stars: 0, winded: false, counter: false, down: false };
+  it('are quiet at the start and outside a fight', () => {
+    expect(padState()).toEqual(quiet);
+    Object.assign(P, { stars: 3, winded: true, counterWin: 1 });
+    G.scene = 'win';
+    expect(padState()).toEqual(quiet);
+  });
+  it('show stars, a tired boxer and a counter chance', () => {
+    Object.assign(P, { stars: 2, winded: true, counterWin: 0.5 });
+    expect(padState()).toEqual({ stars: 2, winded: true, counter: true, down: false });
+  });
+  it('invite mashing, and nothing else, while you are down', () => {
+    Object.assign(P, { winded: true, counterWin: 0.5 });
+    G.playerDown = true;
+    expect(padState()).toEqual({ ...quiet, down: true });
+  });
+  it('touch the page only when something changed', () => {
+    const calls: string[] = [];
+    const badge = { textContent: '' };
+    const pad = {
+      querySelector: () => badge,
+      style: { setProperty: (k: string) => calls.push(k) },
+      toggleAttribute: (k: string) => calls.push(k),
+    };
+    const sync = initPad(pad as unknown as HTMLElement);
+    sync();
+    const first = calls.length;
+    sync();
+    sync();
+    expect(calls).toHaveLength(first);
+    P.stars = 1;
+    sync();
+    expect(calls.length).toBeGreaterThan(first);
+    expect(badge.textContent).toBe('1');
+  });
+  it('keep every action reachable', () => {
+    const actions = [...html.matchAll(/data-a="(\w+)"/g)].map((m) => m[1]).sort();
+    expect(actions).toEqual(['blk', 'dl', 'dr', 'pl', 'pr', 'star']);
   });
 });

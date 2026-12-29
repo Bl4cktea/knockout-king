@@ -139,90 +139,91 @@
             </svg>
           </button>
 
-          <div class="hh-dpad" role="group" aria-label="Move">
+          <!-- Left hand moves and defends, right hand attacks. Each picture is a dark base with a cap
+that sinks onto it; colours come from custom properties set in style.css and ui-pad.ts. -->
+          <div class="hh-dpad" role="group" aria-label="Move and block">
             <button
               type="button"
-              class="ctl dp dp-up"
-              data-a="star"
-              title="Star punch · W"
-              aria-label="Star punch"
-            >
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-7 6 7z" /></svg>
-            </button>
-            <button
-              type="button"
-              class="ctl dp dp-left"
+              class="ctl dodge dodge-left"
               data-a="dl"
               title="Dodge left · A"
               aria-label="Dodge left"
             >
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-7 6 7 6z" /></svg>
+              <svg viewBox="0 0 80 76" aria-hidden="true">
+                <use class="halo" href="#dodge-shape" />
+                <use class="base" href="#dodge-shape" />
+                <use class="cap" href="#dodge" /></svg
+              ><span class="key" aria-hidden="true">A</span>
             </button>
             <button
               type="button"
-              class="ctl dp dp-right"
+              class="ctl dodge dodge-right"
               data-a="dr"
               title="Dodge right · D"
               aria-label="Dodge right"
             >
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l7 6-7 6z" /></svg>
+              <svg viewBox="0 0 80 76" aria-hidden="true" class="flip">
+                <use class="halo" href="#dodge-shape" />
+                <use class="base" href="#dodge-shape" />
+                <use class="cap" href="#dodge" /></svg
+              ><span class="key" aria-hidden="true">D</span>
             </button>
             <button
               type="button"
-              class="ctl dp dp-down"
+              class="ctl block"
               data-a="blk"
               title="Block · S"
               aria-label="Block (hold)"
             >
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 7 6-7z" /></svg>
+              <svg viewBox="0 0 164 80" aria-hidden="true">
+                <use class="halo" href="#guard-shape" />
+                <use class="base" href="#guard-shape" />
+                <use class="cap" href="#guard" /></svg
+              ><span class="key" aria-hidden="true">S</span>
             </button>
           </div>
-
           <div class="hh-face" role="group" aria-label="Punch">
             <button
               type="button"
-              class="ctl fb fb-top"
+              class="ctl star"
               data-a="star"
               title="Star punch · Space"
               aria-label="Star punch"
             >
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <polygon
-                  points="12,3 14.6,9 21,9.3 16,13.4 17.7,20 12,16.3 6.3,20 8,13.4 3,9.3 9.4,9"
-                />
-              </svg>
+              <svg viewBox="0 0 100 100" aria-hidden="true">
+                <use class="halo" href="#star-shape" />
+                <use class="base" href="#star-shape" />
+                <use class="cap" href="#star" /></svg
+              ><span class="star-count" aria-hidden="true"></span
+              ><span class="key" aria-hidden="true">Space</span>
             </button>
             <button
               type="button"
-              class="ctl fb fb-left"
+              class="ctl punch punch-left"
               data-a="pl"
               title="Left punch · Z"
               aria-label="Left punch"
             >
-              <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#glove" /></svg>
+              <svg viewBox="0 0 100 104" aria-hidden="true" class="flip">
+                <use class="halo" href="#glove-shape" />
+                <use class="base" href="#glove-shape" />
+                <use class="cap" href="#glove" /></svg
+              ><span class="key" aria-hidden="true">Z</span>
             </button>
             <button
               type="button"
-              class="ctl fb fb-right"
+              class="ctl punch punch-right"
               data-a="pr"
               title="Right punch · X"
               aria-label="Right punch"
             >
-              <svg viewBox="0 0 24 24" aria-hidden="true" class="flip"><use href="#glove" /></svg>
-            </button>
-            <button
-              type="button"
-              class="ctl fb fb-bottom"
-              data-a="blk"
-              title="Block · S"
-              aria-label="Block (hold)"
-            >
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z" />
-              </svg>
+              <svg viewBox="0 0 100 104" aria-hidden="true">
+                <use class="halo" href="#glove-shape" />
+                <use class="base" href="#glove-shape" />
+                <use class="cap" href="#glove" /></svg
+              ><span class="key" aria-hidden="true">X</span>
             </button>
           </div>
-
           <div class="hh-sys">
             <button
               type="button"
@@ -245,10 +246,70 @@
           </div>
 
           <svg width="0" height="0" class="hh-defs" aria-hidden="true">
-            <symbol id="glove" viewBox="0 0 24 24">
-              <path d="M8 4h7a4 4 0 0 1 4 4v5a4 4 0 0 1-4 4H9a3 3 0 0 1-3-3V6a2 2 0 0 1 2-2z" />
-              <path d="M3.5 9.5a2 2 0 0 1 3-1.7V13a2 2 0 0 1-3-1.7z" />
-              <rect x="7.5" y="17.5" width="10" height="3.5" rx="1" />
+            <symbol id="glove-shape" viewBox="0 0 100 104" overflow="visible">
+              <path class="k-shape" d="M36 68h46v19q0 6-6 6H43q-7 0-7-6z" />
+              <path
+                class="k-shape"
+                d="M24 44C22 20 38 7 59 7c23 0 36 15 35 37-1 15-6 25-13 32H42C30 70 25 58 24 44z"
+              />
+              <path
+                class="k-shape"
+                d="M12 38c-6 10-5 27 10 32 13 4 22-5 19-16-2-9-11-9-13-16-3-9-12-8-16 0z"
+              />
+            </symbol>
+            <symbol id="glove" viewBox="0 0 100 104" overflow="visible">
+              <path class="k k-tape" d="M36 68h46v19q0 6-6 6H43q-7 0-7-6z" />
+              <path class="k k-trim" d="M38 80h42v5H38z" />
+              <path
+                class="k k-leather"
+                d="M24 44C22 20 38 7 59 7c23 0 36 15 35 37-1 15-6 25-13 32H42C30 70 25 58 24 44z"
+              />
+              <path class="k k-shade" d="M91 40c1 17-5 27-12 33H43c-3-2-6-4-8-7 26 6 48-2 56-26z" />
+              <path class="k k-shine" d="M37 27c5-10 16-14 28-12-3 8-20 6-28 12z" />
+              <path
+                class="k k-crease"
+                d="M43 61c14 5 32 3 43-9M60 13c-1 5-1 9 1 13M75 17c-3 4-4 8-3 12"
+              />
+              <path
+                class="k k-leather"
+                d="M12 38c-6 10-5 27 10 32 13 4 22-5 19-16-2-9-11-9-13-16-3-9-12-8-16 0z"
+              />
+              <path class="k k-shine" d="M15 43c1-4 4-6 7-4 0 4-4 5-6 11-1-2-2-4-1-7z" />
+            </symbol>
+            <symbol id="star-shape" viewBox="0 0 100 100" overflow="visible">
+              <path class="k-shape" d="M50 7l12 26 29 4-21 20 5 29-25-14-25 14 5-29L9 37l29-4z" />
+            </symbol>
+            <symbol id="star" viewBox="0 0 100 100" overflow="visible">
+              <path class="k k-gold" d="M50 7l12 26 29 4-21 20 5 29-25-14-25 14 5-29L9 37l29-4z" />
+              <path class="k k-shade" d="M88 39L68 56l5 26-23-13-22 13 1-8 21-11 14 7-4-19z" />
+              <path class="k k-shine" d="M49 14l-8 21-23 4 26-1z" />
+            </symbol>
+            <symbol id="dodge-shape" viewBox="0 0 80 76" overflow="visible">
+              <path class="k-shape" d="M17 6h53q6 0 5 6l-7 46q-1 6-7 6H9q-6 0-5-6l7-46q1-6 6-6z" />
+            </symbol>
+            <symbol id="dodge" viewBox="0 0 80 76" overflow="visible">
+              <path
+                class="k k-canvas"
+                d="M17 6h53q6 0 5 6l-7 46q-1 6-7 6H9q-6 0-5-6l7-46q1-6 6-6z"
+              />
+              <path class="k k-shine" d="M19 10h48q4 0 3 4l-1 4H15l1-5q1-3 3-3z" />
+              <path class="k k-step" d="M13 36l25-20-1 12h15l-2 17H35l-2 12z" />
+              <path class="k k-step" d="M58 28h8l-2 17h-8z" />
+            </symbol>
+            <symbol id="guard-shape" viewBox="0 0 164 80" overflow="visible">
+              <path
+                class="k-shape"
+                d="M20 5h124q14 0 13 14l-4 34q-2 15-17 15H28q-15 0-17-15L7 19Q6 5 20 5z"
+              />
+            </symbol>
+            <symbol id="guard" viewBox="0 0 164 80" overflow="visible">
+              <path
+                class="k k-pad"
+                d="M20 5h124q14 0 13 14l-4 34q-2 15-17 15H28q-15 0-17-15L7 19Q6 5 20 5z"
+              />
+              <path class="k k-shine" d="M22 10h120q8 0 9 7H13q1-7 9-7z" />
+              <path class="k k-crest" d="M82 14l23 7v15c0 13-10 20-23 26-13-6-23-13-23-26V21z" />
+              <path class="k k-crest-half" d="M82 20v35c-10-5-17-10-17-19V25z" />
             </symbol>
           </svg>
         </div>

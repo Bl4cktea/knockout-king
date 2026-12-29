@@ -411,14 +411,14 @@ canvas#gl {
   }
 }
 
-/* On-screen controls: outlined, see-through, icon-only keys (emulator style).
+/* On-screen controls: boxing kit drawn in the ring's own ink-and-toon style.
    Desktop: a handheld shell around the screen that doubles as a key guide.
    Touch: just the screen and a full-screen icon. The controls appear only in the full-screen
    view (data-full), placed low where thumbs rest. */
 .handheld {
-  --hh-btn: min(64px, calc((100vw - 32px) / 6));
-  --hh-line: rgb(238 240 245 / 0.72);
-  --hh-fill: rgb(7 8 13 / 0.4);
+  /* One button unit: a glove is 92 of them. At 360px wide the two clusters just fill the screen. */
+  --u: min(100vw / 360, 1.3px);
+  --ink: #140808;
   position: relative;
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -435,14 +435,15 @@ canvas#gl {
   display: none;
 }
 .ctl {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  margin: 3px;
+  margin: 0;
   padding: 0;
-  border: 2px solid var(--hh-line);
-  border-radius: 10px;
-  background: var(--hh-fill);
+  border: 0;
+  border-radius: 14px;
+  background: none;
   color: var(--text);
   font: 500 14px/1 var(--sans);
   cursor: pointer;
@@ -451,58 +452,204 @@ canvas#gl {
   -webkit-user-select: none;
   -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
-  transition:
-    transform 120ms var(--ease),
-    background-color 120ms var(--ease),
-    border-color 120ms var(--ease),
-    color 120ms var(--ease);
 }
+
+/* The pictures. */
 .ctl svg {
-  width: 58%;
-  height: 58%;
-  fill: currentColor;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
 }
 .ctl svg.flip {
   transform: scaleX(-1);
 }
-.ctl.on {
-  transform: scale(0.97);
-  background: var(--text);
-  border-color: var(--text);
-  color: var(--bg-deep);
+/* Drawn through <use>, where only the path's own class can be matched, never its surroundings. */
+.k {
+  stroke: var(--ink);
+  stroke-width: 4;
+  stroke-linejoin: round;
+}
+.k-shape {
+  fill: inherit;
+  stroke: var(--edge);
+  stroke-width: var(--edge-w);
+}
+.halo {
+  --edge: var(--light, transparent);
+  --edge-w: 17;
+  fill: var(--light, transparent);
+  transform: translateY(4px);
+}
+.ctl.on .halo {
+  transform: translateY(9px);
+}
+.base {
+  --edge: var(--ink);
+  --edge-w: 5;
+  fill: var(--under, #2b1a1a);
+  transform: translateY(8px);
+}
+.cap {
+  transform-origin: 50% 100%;
+  transform-box: fill-box;
+  transition: transform 110ms var(--ease);
+}
+.k-leather {
+  fill: var(--leather);
+}
+.k-tape {
+  fill: #f4f1ea;
+}
+.k-trim {
+  fill: var(--leather-dark);
+  stroke: none;
+}
+.k-gold {
+  fill: var(--star);
+}
+.k-canvas {
+  fill: var(--key, #f4f1ea);
+}
+.k-step {
+  fill: var(--red);
+  stroke-width: 3.5;
+}
+.k-pad {
+  fill: var(--guard, #2f6fed);
+}
+.k-crest {
+  fill: var(--crest, #f4f1ea);
+}
+.k-crest-half {
+  fill: rgb(20 8 8 / 0.2);
+  stroke: none;
+}
+.k-shade {
+  fill: rgb(20 8 30 / 0.24);
+  stroke: none;
+}
+.k-shine {
+  fill: rgb(255 255 255 / 0.62);
+  stroke: none;
+}
+.k-crease {
+  fill: none;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-opacity: 0.55;
 }
 
+/* Pressed: down at once, squashed onto the base and lit; it springs back on release. */
+.ctl.on .cap {
+  transform: translateY(8px) scale(1.04, 0.94);
+  transition: none;
+}
+.ctl.on {
+  --light: rgb(255 255 255 / 0.9);
+}
+.punch {
+  --leather: var(--glove, #8dbdff);
+  --leather-dark: var(--glove-dark, #1c3fb0);
+  --under: var(--leather-dark);
+}
+.star {
+  --star: #6b7082;
+  --under: #3a3e4c;
+}
+.dodge {
+  --under: #a9a294;
+}
+.block {
+  --under: #173a8a;
+}
+/* Held up: the guard stays down, bright and ringed for as long as it is held. */
+.block.on {
+  --guard: #6fd0ff;
+  --crest: var(--gold);
+  --light: #6fd0ff;
+}
+
+/* What the fight is doing (set by ui-pad.ts). */
+[data-stars] .star {
+  --star: var(--gold);
+  --under: #b87a00;
+}
+[data-stars] .star:not(.on) {
+  --light: rgb(255 210 63 / 0.4);
+}
+.star-count {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 4px 0 0 2px;
+  color: var(--ink);
+  font: 400 calc(17 * var(--u)) / 1 var(--pixel);
+  pointer-events: none;
+}
+.star.on .star-count {
+  transform: translateY(5px);
+}
+[data-winded] .punch {
+  --leather: #9a7b8c;
+  --leather-dark: #5c4553;
+  opacity: 0.6;
+}
+[data-counter] .punch:not(.on) {
+  --light: #4dff7c;
+}
+[data-down] :is(.punch, .dodge):not(.on) {
+  --light: var(--gold);
+}
+[data-down] :is(.punch, .dodge) svg {
+  animation: mash 340ms ease-in-out infinite alternate;
+}
+[data-down] :is(.punch-right, .dodge-right) svg {
+  animation-delay: -340ms;
+}
+[data-down] :is(.block, .star) {
+  opacity: 0.4;
+}
+@keyframes mash {
+  to {
+    translate: 0 7px;
+  }
+}
+
+/* Left hand: two steps over one wide guard. Right hand: two big gloves on the thumb's arc, with
+   the star above the far one, a deliberate reach away. */
 .hh-dpad,
 .hh-face {
   display: grid;
-  grid-template: repeat(3, var(--hh-btn)) / repeat(3, var(--hh-btn));
   justify-self: center;
-  align-self: center;
+  align-self: end;
 }
 .hh-dpad {
   grid-area: dpad;
+  grid-template: calc(68 * var(--u)) calc(74 * var(--u)) / repeat(2, calc(66 * var(--u)));
+  gap: calc(8 * var(--u)) calc(6 * var(--u));
+}
+.block {
+  grid-column: 1 / -1;
 }
 .hh-face {
   grid-area: face;
+  grid-template: calc(64 * var(--u)) calc(92 * var(--u)) / repeat(2, calc(92 * var(--u)));
+  gap: calc(14 * var(--u)) calc(6 * var(--u));
 }
-.dp-up,
-.fb-top {
-  grid-area: 1 / 2;
+.star {
+  width: calc(64 * var(--u));
+  justify-self: center;
 }
-.dp-left,
-.fb-left {
+.punch-left {
   grid-area: 2 / 1;
 }
-.dp-right,
-.fb-right {
-  grid-area: 2 / 3;
+.punch-right {
+  grid-area: 2 / 2;
+  top: calc(-16 * var(--u));
 }
-.dp-down,
-.fb-bottom {
-  grid-area: 3 / 2;
-}
-.fb {
-  border-radius: 50%;
+.key {
+  display: none;
 }
 .hh-sys {
   grid-area: sys;
@@ -510,13 +657,29 @@ canvas#gl {
   justify-content: center;
   gap: 12px;
 }
+/* Small kit: glossy dark caps in the same ink. */
+.sys,
+.hh-full {
+  border: 3px solid var(--ink);
+  background: linear-gradient(180deg, #4a5270 0 34%, #2c3248 36%);
+  box-shadow:
+    0 5px 0 #12141f,
+    0 5px 0 3px var(--ink);
+  color: var(--gold);
+}
 .sys {
-  min-width: 84px;
+  min-width: 96px;
   height: 44px;
-  margin: 0;
   padding: 0 16px;
-  border-radius: 8px;
-  font-size: 12px;
+  border-radius: 12px;
+  font: 400 11px/1 var(--pixel);
+  text-transform: uppercase;
+}
+:is(.sys, .hh-full):active {
+  transform: translateY(4px);
+  box-shadow:
+    0 1px 0 #12141f,
+    0 1px 0 3px var(--ink);
 }
 
 /* Full-screen icon: enter shows corners pointing out, exit shows corners pointing in. */
@@ -524,13 +687,14 @@ canvas#gl {
   display: none;
   width: 44px;
   height: 44px;
-  margin: 0;
   border-radius: 50%;
 }
 .hh-full svg {
+  width: 58%;
+  height: 58%;
   fill: none;
   stroke: currentColor;
-  stroke-width: 2;
+  stroke-width: 2.6;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -551,15 +715,34 @@ canvas#gl {
     display: inline-block;
   }
   .handheld {
-    --hh-btn: 60px;
-    padding: 12px 12px 16px;
+    --u: 1.1px;
+    padding: 12px 12px 20px;
     background: linear-gradient(180deg, var(--raised) 0%, var(--bg-deep) 100%);
     border: 2px solid #000;
     border-radius: 28px;
     box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08);
   }
-  .ctl:hover:not(.on) {
-    border-color: var(--text);
+  .ctl:hover:not(.on) .cap {
+    transform: translateY(-2px);
+  }
+  .key {
+    position: absolute;
+    right: -2px;
+    bottom: -4px;
+    display: block;
+    min-width: 22px;
+    padding: 4px 5px;
+    border: 2px solid var(--ink);
+    border-radius: 6px;
+    background: var(--text);
+    color: var(--ink);
+    font: 500 12px/1 var(--sans);
+    text-align: center;
+    pointer-events: none;
+  }
+  .star .key {
+    right: -44px; /* beside the star, not over its count */
+    bottom: 12px;
   }
 }
 .handheld[data-hide-controls] {
@@ -600,13 +783,12 @@ canvas#gl {
 
   /* Full-screen view: covers the viewport, controls low, exit icon top right. */
   .handheld[data-full] {
-    /* Two 3-key clusters across the width; never under 50px cells (44px keys). */
-    --hh-btn: max(50px, min(64px, calc((100vw - 16px) / 6)));
     position: fixed;
     inset: 0;
     z-index: 50;
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    /* In step with the widths of the two clusters. */
+    grid-template-columns: minmax(0, 138fr) minmax(0, 190fr);
     grid-template-rows: auto 1fr auto;
     grid-template-areas:
       'screen screen'
@@ -616,7 +798,8 @@ canvas#gl {
     /* The bottom padding keeps the keys low (thumb zone) but not on the very edge. */
     padding: env(safe-area-inset-top) max(4px, env(safe-area-inset-right))
       max(32px, 12dvh, env(safe-area-inset-bottom)) max(4px, env(safe-area-inset-left));
-    background: #000;
+    /* The ring apron: dark cloth under the canvas. */
+    background: linear-gradient(180deg, #232a44, #0d101c 70%);
     overscroll-behavior: none;
   }
   .handheld[data-full] .cabinet-bezel {
@@ -661,8 +844,12 @@ canvas#gl {
       grid-template-areas:
         'screen screen'
         'dpad face';
-      gap: 8px 4px;
+      gap: 14px 4px;
+      padding-inline: 0;
       padding-bottom: max(24px, 6dvh, env(safe-area-inset-bottom));
+    }
+    .handheld[data-full] .cabinet-bezel {
+      border-bottom: 4px solid var(--red);
     }
     .handheld[data-full] .cabinet-bezel[data-3d] {
       min-height: 0;
@@ -694,7 +881,7 @@ canvas#gl {
     margin-inline: auto;
   }
   .handheld[data-full] {
-    --hh-btn: clamp(50px, calc(((100vw - 100dvh * 4 / 3) / 2 - 16px) / 3), 64px);
+    --u: clamp(0.82px, 100dvh / 420, 1.2px);
     grid-template-columns: auto 1fr auto;
     grid-template-rows: 1fr auto;
     grid-template-areas:
@@ -723,6 +910,18 @@ canvas#gl {
   }
   .handheld[data-full] .hh-face {
     margin-right: max(16px, env(safe-area-inset-right));
+  }
+  /* Over the ring: see-through until touched or until they have something to say. */
+  .handheld[data-full] .ctl[data-a]:not(.on) {
+    opacity: 0.82;
+  }
+  .handheld[data-full][data-winded] .punch:not(.on),
+  .handheld[data-full][data-down] :is(.block, .star)[data-a]:not(.on) {
+    opacity: 0.45;
+  }
+  .handheld[data-full]:is([data-counter], [data-down]) .punch:not(.on),
+  .handheld[data-full][data-stars]:not([data-down]) .star:not(.on) {
+    opacity: 0.95;
   }
 }
 

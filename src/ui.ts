@@ -14,6 +14,7 @@ import {
 import { challengerFighter, decodeChallenger, encodeChallenger } from './share';
 import { newFight, selectFighter } from './sim/flow';
 import { G, looks } from './sim/state';
+import { initPad } from './ui-pad';
 import { renderFullPreview, renderMiniPortrait } from './ui-portrait';
 import { initResults } from './ui-results';
 import { pickOne } from './util/random';
@@ -59,6 +60,7 @@ export function initUI(): () => void {
   const victoryNextBtn = el<HTMLButtonElement>('victory-next');
   const victoryRematchBtn = el<HTMLButtonElement>('victory-rematch');
   const syncResults = initResults();
+  const syncPad = initPad(el('pad'));
 
   let editTarget: 'opp' | 'player' = 'opp';
 
@@ -422,6 +424,7 @@ export function initUI(): () => void {
     if (disabled !== lastDisabled) pause.disabled = lastDisabled = disabled;
 
     syncResults();
+    syncPad();
 
     if (G.scene !== lastScene || G.selectedFighter.id !== lastFighterId) {
       // A bout started from the page (circuit list, rematch) needs the controls, which on a
